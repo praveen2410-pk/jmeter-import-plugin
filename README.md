@@ -1,6 +1,6 @@
 # JMeter Postman & HAR Importer
  
-> Import **Postman Collections (JSON)** and **HAR files** straight into Apache JMeter as ready-to-run test plans (`.jmx`), from the **Tools** menu. Fully offline: no website, no internet, no remote desktop.
+> Import **Postman Collections (JSON)** and **HAR files** straight into Apache JMeter as ready-to-run test plans (`.jmx`), from the **Tools** menu. Fully offline mode and secure local convert.
  
 | | |
 |---|---|
