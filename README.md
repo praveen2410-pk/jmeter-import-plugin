@@ -10,6 +10,7 @@ Everything runs locally. No internet, website or RDP is needed at runtime.
 ## Build (needs JDK 8+ and Maven, once, on any machine with internet)
 
 ```bash
+//merge cmnd
 mvn clean package
 ```
 
