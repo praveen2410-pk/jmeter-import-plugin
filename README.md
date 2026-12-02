@@ -1,31 +1,22 @@
-# JMeter Import Plugin: Postman Collection + HAR to JMX
-
-Adds two entries to the JMeter **Tools** menu (next to "Import from cURL"):
-
-- **Import Postman Collection (JSON)...**
-- **Import HAR file...**
-
-Everything runs locally. No internet, website or RDP is needed at runtime.
-
-## Build (needs JDK 8+ and Maven, once, on any machine with internet)
-
-```bash
-//merge cmnd
-mvn clean package
-```
-
-Output: `target/jmeter-import-plugin-1.0.0.jar` (Gson is bundled and relocated inside it).
-
-Offline build machine? Run `mvn dependency:go-offline` once on a connected machine
-and copy the `~/.m2` folder across.
-
-## Install
-
-Copy the jar to **`<JMETER_HOME>/lib/ext/`** (not `bin/`), then restart JMeter.
-Tools menu now shows the two new items.
-
-## What gets converted
-
+# JMeter Postman & HAR Importer
+ 
+> Import **Postman Collections (JSON)** and **HAR files** straight into Apache JMeter as ready-to-run test plans (`.jmx`), from the **Tools** menu. Fully offline: no website, no internet, no remote desktop.
+ 
+| | |
+|---|---|
+| **Plugin ID** | `jmeter-postman-har-import` |
+| **Latest version** | 1.0.0 |
+| **Requires** | JMeter 5.5+ (built against 5.6.3), Java 8+ |
+| **License** | Apache 2.0 |
+ 
+## Features
+ 
+- **Tools → Import Postman Collection (JSON)**: Postman Collection v2.0 / v2.1
+- **Tools → Import HAR file**: HAR exported from Chrome, Firefox, Edge, Fiddler and similar tools
+- Converts to a `.jmx` saved next to the source file, then lets you **replace** the open plan, **merge** into it, or just save
+- 100% local conversion, no network calls
+### What gets converted
+ 
 | Source | Result in JMX |
 |---|---|
 | Collection name | Test Plan name |
@@ -33,39 +24,90 @@ Tools menu now shows the two new items.
 | Folders | Simple Controllers (nested) |
 | Requests | HTTP Request samplers (method, host, port, path, query) |
 | Headers | HTTP Header Manager per sampler |
-| Body raw / urlencoded / form-data / graphql | Body Data / parameters / multipart |
-| Auth bearer / basic / apikey (header) | Authorization header |
-| HAR entries | One HTTP sampler per entry, noisy browser headers skipped |
-
-Postman dynamic vars mapped: `$guid`, `$randomUUID`, `$timestamp`, `$randomInt`.
-
-Not converted: Postman pre-request/test scripts, cookies, OAuth2 flows, file uploads.
-
-## Publish to the JMeter Plugins Manager
-
-1. Host the jar at a public, stable URL (GitHub Releases works).
-2. Create a descriptor and submit it per https://jmeter-plugins.org (contribution guide,
-   pull request to the plugins repository). Example entry:
-
-```json
-[{
-  "id": "local-import-postman-har",
-  "name": "Import Postman Collection and HAR to JMX",
-  "description": "Tools menu actions to convert Postman collections and HAR files to JMX offline.",
-  "screenshotUrl": "",
-  "helpUrl": "https://github.com/YOU/jmeter-import-plugin",
-  "vendor": "YOUR NAME",
-  "markerClass": "com.localtools.jmeter.importer.ImportCommand",
-  "versions": {
-    "1.0.0": {
-      "changes": "Initial release",
-      "downloadUrl": "https://github.com/YOU/jmeter-import-plugin/releases/download/v1.0.0/jmeter-import-plugin-1.0.0.jar",
-      "libs": {},
-      "depends": []
-    }
-  }
-}]
+| Body: raw / urlencoded / form-data / GraphQL | Body Data / parameters / multipart |
+| Auth: bearer / basic / API key (header) | `Authorization` or custom header |
+| HAR entries | One HTTP sampler per entry, noisy browser headers removed |
+ 
+Postman dynamic variables mapped: `$guid`, `$randomUUID`, `$timestamp`, `$randomInt`.
+ 
+**Not converted (yet):** Postman pre-request/test scripts, cookies, OAuth2 flows, file uploads.
+ 
+## Installation
+ 
+### Option 1: Manual (works offline)
+ 
+1. Download `jmeter-import-plugin-<version>.jar` from the [Releases](../../releases) page.
+2. Copy it to `<JMETER_HOME>/lib/ext/` (not `bin/`).
+3. Restart JMeter. The two import entries appear under **Tools**.
+### Option 2: JMeter Plugins Manager (custom repository)
+ 
+Add this line to `<JMETER_HOME>/bin/user.properties`, then restart JMeter:
+ 
+```properties
+jpgc.repo.address=https://raw.githubusercontent.com/praveen2410-pk/jmeter-import-plugin/main/plugin-repo/jmeter-import-plugin.json
 ```
-
-For private/company use, host that JSON yourself and point JMeter at it with
-`jpgc.repo.address=https://your-host/repo.json` in `user.properties`.
+ 
+Open **Options → Plugins Manager → Available Plugins**, search for *Postman & HAR Importer* and install.
+ 
+> Once the plugin is accepted into the official catalogue on jmeter-plugins.org, no extra property is needed.
+ 
+## Usage
+ 
+1. Open JMeter.
+2. **Tools → Import Postman Collection (JSON)** or **Tools → Import HAR file**.
+3. Select the file. A `.jmx` with the same name is written beside it.
+4. Choose **Replace current plan**, **Merge into current plan** or **Only save .jmx**.
+## Build from source
+ 
+Requires JDK 8+ and Maven 3.6+.
+ 
+```bash
+git clone https://github.com/praveen2410-pk/jmeter-import-plugin.git
+cd jmeter-import-plugin
+mvn clean package
+```
+ 
+Output: `target/jmeter-import-plugin-1.0.0.jar` (Gson is shaded and relocated, so it never clashes with JMeter libraries).
+ 
+To target another JMeter version: `mvn clean package -Djmeter.version=5.6.3`
+ 
+Offline build machine? Run `mvn dependency:go-offline` once on a connected machine and copy the `~/.m2` folder across.
+ 
+## Project layout
+ 
+```
+.
+├── pom.xml
+├── src/main/java/com/localtools/jmeter/importer/
+│   ├── ImportMenuCreator.java   # adds the Tools menu entries
+│   ├── ImportCommand.java       # file chooser, conversion, load into GUI
+│   ├── PostmanConverter.java    # Postman collection -> test plan
+│   ├── HarConverter.java        # HAR -> test plan
+│   └── JmxBuilder.java          # shared JMeter test plan builder
+├── plugin-repo/
+│   └── jmeter-import-plugin.json  # Plugins Manager descriptor
+├── .github/workflows/build.yml  # CI build + release jar
+├── LICENSE
+└── README.md
+```
+ 
+## Releasing a new version
+ 
+1. Update `<version>` in `pom.xml` and the version entry in `plugin-repo/jmeter-import-plugin.json`.
+2. Commit, then tag: `git tag v1.0.1 && git push origin v1.0.1`.
+3. GitHub Actions builds the jar and attaches it to the GitHub Release automatically.
+## Publishing to the official JMeter Plugins catalogue
+ 
+The catalogue (jmeter-plugins.org) is generated from JSON descriptors in the
+[jmeter-plugins](https://github.com/undera/jmeter-plugins) repository.
+ 
+1. Make sure a public GitHub Release holds the jar (stable `downloadUrl`).
+2. Fork the jmeter-plugins repository and add your descriptor from `plugin-repo/jmeter-import-plugin.json` under `site/dat/repo/`.
+3. Open a pull request and follow the maintainers' feedback.
+4. Optionally add a screenshot (`screenshotUrl`) so the plugin shows an image in the catalogue like other plugins.
+See https://jmeter-plugins.org/wiki/ for the current contribution rules.
+ 
+## License
+ 
+Licensed under the [Apache License 2.0](LICENSE).
+ 
