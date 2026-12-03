@@ -1,0 +1,80 @@
+package com.localtools.jmeter.importer;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Format-neutral result of parsing one Postman / HAR / OpenAPI file. */
+public final class ImportModel {
+
+    /** A folder (Simple Controller), a page (Transaction Controller) or a request. */
+    public static final class Node {
+        public final String name;
+        public final Req req;                 // null for folders
+        public final boolean page;            // HAR page -> Transaction Controller
+        public final List<Node> children = new ArrayList<>();
+        public boolean selected = true;
+        public String preScript;              // folder level Postman scripts
+        public String testScript;
+
+        private Node(String name, Req req, boolean page) {
+            this.name = name;
+            this.req = req;
+            this.page = page;
+        }
+
+        public static Node folder(String name) {
+            return new Node(name, null, false);
+        }
+
+        public static Node page(String name) {
+            return new Node(name, null, true);
+        }
+
+        public static Node request(Req r) {
+            return new Node(r.name, r, false);
+        }
+
+        public boolean isRequest() {
+            return req != null;
+        }
+    }
+
+    public String planName = "Imported Plan";
+    public String source = "";
+    public Importer.Type type = Importer.Type.POSTMAN;
+    public String rootPreScript;          // collection level Postman scripts
+    public String rootTestScript;
+    public final Map<String, String> variables = new LinkedHashMap<>();
+    public final Node root = Node.folder("root");
+
+    public List<Node> requests() {
+        List<Node> out = new ArrayList<>();
+        collect(root, out);
+        return out;
+    }
+
+    public Set<String> hosts() {
+        Set<String> hosts = new LinkedHashSet<>();
+        for (Node n : requests()) {
+            String h = n.req.host();
+            if (!h.isEmpty()) {
+                hosts.add(h);
+            }
+        }
+        return hosts;
+    }
+
+    private static void collect(Node n, List<Node> out) {
+        for (Node c : n.children) {
+            if (c.isRequest()) {
+                out.add(c);
+            } else {
+                collect(c, out);
+            }
+        }
+    }
+}

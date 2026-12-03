@@ -6,78 +6,95 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-import org.apache.jmeter.protocol.http.sampler.HTTPSamplerBase;
-import org.apache.jorphan.collections.HashTree;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
-/** Converts a Postman Collection v2.0 / v2.1 JSON file into a JMeter test plan. */
+/** Converts a Postman Collection v2.0 / v2.1 (and environment files) into an {@link ImportModel}. */
 public final class PostmanConverter {
 
     private static final Pattern VAR = Pattern.compile("\\{\\{\\s*([^}]+?)\\s*}}");
+    private static final Pattern STATUS = Pattern.compile(
+            "status\\(\\s*(\\d{3})\\s*\\)|code\\s*\\)?\\s*\\.to\\.(?:eql|equal|eq)\\(\\s*(\\d{3})\\s*\\)|code\\s*===?\\s*(\\d{3})");
 
     private PostmanConverter() {
     }
 
-    public static HashTree convert(File file) throws IOException {
-        try (Reader reader = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {
-            JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
-            String name = root.has("info") ? str(root.getAsJsonObject("info"), "name", "Postman Import")
-                    : "Postman Import";
+    public static ImportModel convert(JsonObject root, String fileName) {
+        ImportModel m = new ImportModel();
+        m.source = fileName;
+        m.planName = root.has("info") ? str(obj(root, "info"), "name", "Postman Import") : "Postman Import";
 
-            Map<String, String> vars = new LinkedHashMap<>();
-            if (root.has("variable") && root.get("variable").isJsonArray()) {
-                for (JsonElement e : root.getAsJsonArray("variable")) {
-                    JsonObject o = e.getAsJsonObject();
-                    String key = str(o, "key", "");
-                    if (!key.isEmpty()) {
-                        vars.put(key, tr(str(o, "value", "")));
-                    }
+        if (root.has("variable") && root.get("variable").isJsonArray()) {
+            for (JsonElement e : root.getAsJsonArray("variable")) {
+                JsonObject o = e.getAsJsonObject();
+                String key = str(o, "key", "");
+                if (!key.isEmpty()) {
+                    m.variables.put(key, tr(str(o, "value", "")));
                 }
             }
-            JmxBuilder b = new JmxBuilder(name, vars);
-            if (root.has("item")) {
-                walk(root.getAsJsonArray("item"), obj(root, "auth"), b);
+        }
+        String[] rootScripts = scripts(root);
+        m.rootPreScript = rootScripts[0];
+        m.rootTestScript = rootScripts[1];
+        if (root.has("item") && root.get("item").isJsonArray()) {
+            walk(root.getAsJsonArray("item"), obj(root, "auth"), m.root, m);
+        }
+        return m;
+    }
+
+    /** Reads a Postman environment / globals file ({"values":[{"key","value","enabled"}]}). */
+    public static void loadEnvironment(File file, Map<String, String> into) throws IOException {
+        try (Reader r = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {
+            JsonObject root = JsonParser.parseReader(r).getAsJsonObject();
+            if (!root.has("values") || !root.get("values").isJsonArray()) {
+                throw new IOException("Not a Postman environment file (no \"values\" array).");
             }
-            return b.build();
+            for (JsonElement e : root.getAsJsonArray("values")) {
+                JsonObject o = e.getAsJsonObject();
+                boolean enabled = !o.has("enabled") || !o.get("enabled").isJsonPrimitive()
+                        || o.get("enabled").getAsBoolean();
+                String key = str(o, "key", "");
+                if (enabled && !key.isEmpty()) {
+                    into.put(key, tr(str(o, "value", "")));
+                }
+            }
         }
     }
 
-    private static void walk(JsonArray items, JsonObject inheritedAuth, JmxBuilder b) {
+    private static void walk(JsonArray items, JsonObject inheritedAuth, ImportModel.Node parent, ImportModel m) {
         for (JsonElement el : items) {
             JsonObject item = el.getAsJsonObject();
             JsonObject auth = item.has("auth") ? obj(item, "auth") : inheritedAuth;
-            if (item.has("item")) {
-                b.pushFolder(tr(str(item, "name", "Folder")));
-                walk(item.getAsJsonArray("item"), auth, b);
-                b.popFolder();
+            if (item.has("item") && item.get("item").isJsonArray()) {
+                ImportModel.Node folder = ImportModel.Node.folder(tr(str(item, "name", "Folder")));
+                String[] fs = scripts(item);
+                folder.preScript = fs[0];
+                folder.testScript = fs[1];
+                parent.children.add(folder);
+                walk(item.getAsJsonArray("item"), auth, folder, m);
             } else if (item.has("request")) {
-                b.addRequest(request(item, auth));
+                parent.children.add(ImportModel.Node.request(request(item, auth, m)));
             }
         }
     }
 
-    private static JmxBuilder.Req request(JsonObject item, JsonObject inheritedAuth) {
-        JmxBuilder.Req r = new JmxBuilder.Req();
+    private static Req request(JsonObject item, JsonObject inheritedAuth, ImportModel m) {
+        Req r = new Req();
         r.name = tr(str(item, "name", "request"));
         JsonElement reqEl = item.get("request");
-
-        if (reqEl.isJsonPrimitive()) {                 // "request": "https://..."
+        if (reqEl.isJsonPrimitive()) {
             r.url = tr(reqEl.getAsString());
             return r;
         }
         JsonObject req = reqEl.getAsJsonObject();
         r.method = str(req, "method", "GET");
 
-        // URL
         JsonElement u = req.get("url");
         String raw = "";
         if (u != null && u.isJsonPrimitive()) {
@@ -100,7 +117,6 @@ public final class PostmanConverter {
         }
         r.url = tr(raw);
 
-        // Headers
         if (req.has("header") && req.get("header").isJsonArray()) {
             for (JsonElement he : req.getAsJsonArray("header")) {
                 JsonObject h = he.getAsJsonObject();
@@ -110,58 +126,135 @@ public final class PostmanConverter {
             }
         }
 
-        // Auth
-        JsonObject auth = req.has("auth") ? obj(req, "auth") : inheritedAuth;
-        applyAuth(auth, r);
-
-        // Body
-        if (req.has("body") && req.get("body").isJsonObject()) {
-            JsonObject body = req.getAsJsonObject("body");
-            String mode = str(body, "mode", "");
-            switch (mode) {
-                case "raw":
-                    r.body = tr(str(body, "raw", ""));
-                    String lang = "";
-                    JsonObject opt = obj(body, "options");
-                    if (opt != null && obj(opt, "raw") != null) {
-                        lang = str(obj(opt, "raw"), "language", "");
-                    }
-                    r.contentType = "json".equals(lang) ? "application/json"
-                            : "xml".equals(lang) ? "application/xml"
-                            : "html".equals(lang) ? "text/html" : "text/plain";
-                    break;
-                case "urlencoded":
-                    fillForm(body.getAsJsonArray("urlencoded"), r);
-                    break;
-                case "formdata":
-                    r.multipart = true;
-                    fillForm(body.getAsJsonArray("formdata"), r);
-                    break;
-                case "graphql":
-                    JsonObject g = obj(body, "graphql");
-                    if (g != null) {
-                        JsonObject payload = new JsonObject();
-                        payload.addProperty("query", str(g, "query", ""));
-                        String vars = str(g, "variables", "");
-                        if (!vars.isEmpty()) {
-                            try {
-                                payload.add("variables", JsonParser.parseString(vars));
-                            } catch (RuntimeException ignore) {
-                                payload.addProperty("variables", vars);
-                            }
-                        }
-                        r.body = tr(payload.toString());
-                        r.contentType = "application/json";
-                    }
-                    break;
-                default:
-                    break;
-            }
-        }
+        applyAuth(req.has("auth") ? obj(req, "auth") : inheritedAuth, r, m);
+        applyBody(req, r);
+        GraphQl.detect(r);
+        GraphQl.label(r);
+        applyEvents(item, r);
         return r;
     }
 
-    private static void fillForm(JsonArray arr, JmxBuilder.Req r) {
+    private static void applyBody(JsonObject req, Req r) {
+        if (!req.has("body") || !req.get("body").isJsonObject()) {
+            return;
+        }
+        JsonObject body = req.getAsJsonObject("body");
+        String mode = str(body, "mode", "");
+        switch (mode) {
+            case "raw":
+                r.body = tr(str(body, "raw", ""));
+                String lang = "";
+                JsonObject opt = obj(body, "options");
+                if (opt != null && obj(opt, "raw") != null) {
+                    lang = str(obj(opt, "raw"), "language", "");
+                }
+                r.contentType = "json".equals(lang) ? "application/json"
+                        : "xml".equals(lang) ? "application/xml"
+                        : "html".equals(lang) ? "text/html" : "text/plain";
+                break;
+            case "urlencoded":
+                fillForm(body.has("urlencoded") ? body.getAsJsonArray("urlencoded") : null, r);
+                break;
+            case "formdata":
+                r.multipart = true;
+                fillForm(body.has("formdata") ? body.getAsJsonArray("formdata") : null, r);
+                break;
+            case "graphql":
+                JsonObject g = obj(body, "graphql");
+                if (g != null) {
+                    JsonObject payload = new JsonObject();
+                    payload.addProperty("query", str(g, "query", ""));
+                    String vars = str(g, "variables", "");
+                    if (!vars.isEmpty()) {
+                        try {
+                            payload.add("variables", JsonParser.parseString(vars));
+                        } catch (RuntimeException ignore) {
+                            payload.addProperty("variables", vars);
+                        }
+                    }
+                    r.body = tr(payload.toString());
+                    r.contentType = "application/json";
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** Postman tests -> expected status; pre-request scripts -> a hint in the sampler comment. */
+    private static void applyEvents(JsonObject item, Req r) {
+        if (!item.has("event") || !item.get("event").isJsonArray()) {
+            return;
+        }
+        for (JsonElement ee : item.getAsJsonArray("event")) {
+            JsonObject ev = ee.getAsJsonObject();
+            String listen = str(ev, "listen", "");
+            JsonObject script = obj(ev, "script");
+            if (script == null) {
+                continue;
+            }
+            String code = scriptText(script);
+            if (code.trim().isEmpty()) {
+                continue;
+            }
+            if ("test".equals(listen)) {
+                r.testScript = r.testScript == null ? code : r.testScript + "\n" + code;
+                Matcher mt = STATUS.matcher(code);
+                if (mt.find()) {
+                    for (int g = 1; g <= 3; g++) {
+                        if (mt.group(g) != null) {
+                            r.expectedStatus = Integer.parseInt(mt.group(g));
+                            break;
+                        }
+                    }
+                }
+            } else if ("prerequest".equals(listen)) {
+                r.preScript = r.preScript == null ? code : r.preScript + "\n" + code;
+                r.comment = "Postman pre-request script was not converted. Review it and add a JSR223 PreProcessor if needed.";
+            }
+        }
+    }
+
+    /** {pre-request, test} script text of an item / collection ("event" array); null when there is none. */
+    private static String[] scripts(JsonObject holder) {
+        String[] out = new String[2];
+        if (holder == null || !holder.has("event") || !holder.get("event").isJsonArray()) {
+            return out;
+        }
+        for (JsonElement ee : holder.getAsJsonArray("event")) {
+            if (!ee.isJsonObject()) {
+                continue;
+            }
+            JsonObject ev = ee.getAsJsonObject();
+            JsonObject script = obj(ev, "script");
+            String code = script == null ? "" : scriptText(script);
+            if (code.trim().isEmpty()) {
+                continue;
+            }
+            int idx = "test".equals(str(ev, "listen", "")) ? 1 : "prerequest".equals(str(ev, "listen", "")) ? 0 : -1;
+            if (idx >= 0) {
+                out[idx] = out[idx] == null ? code : out[idx] + "\n" + code;
+            }
+        }
+        return out;
+    }
+
+    private static String scriptText(JsonObject script) {
+        JsonElement ex = script.get("exec");
+        if (ex == null) {
+            return "";
+        }
+        if (ex.isJsonArray()) {
+            StringBuilder sb = new StringBuilder();
+            for (JsonElement l : ex.getAsJsonArray()) {
+                sb.append(l.getAsString()).append('\n');
+            }
+            return sb.toString();
+        }
+        return ex.isJsonPrimitive() ? ex.getAsString() : "";
+    }
+
+    private static void fillForm(JsonArray arr, Req r) {
         if (arr == null) {
             return;
         }
@@ -175,7 +268,7 @@ public final class PostmanConverter {
         }
     }
 
-    private static void applyAuth(JsonObject auth, JmxBuilder.Req r) {
+    private static void applyAuth(JsonObject auth, Req r, ImportModel m) {
         if (auth == null) {
             return;
         }
@@ -189,8 +282,28 @@ public final class PostmanConverter {
                 r.headers.add(new String[] {"Authorization", "Basic ${__base64Encode(" + creds + ")}"});
                 break;
             case "apikey":
-                if (!"query".equals(authVal(auth, "apikey", "in"))) {
-                    r.headers.add(new String[] {tr(authVal(auth, "apikey", "key")), tr(authVal(auth, "apikey", "value"))});
+                String name = tr(authVal(auth, "apikey", "key"));
+                String value = tr(authVal(auth, "apikey", "value"));
+                if ("query".equals(authVal(auth, "apikey", "in"))) {
+                    r.query.add(new String[] {name, value});
+                } else {
+                    r.headers.add(new String[] {name, value});
+                }
+                break;
+            case "oauth2":
+                String token = tr(authVal(auth, "oauth2", "accessToken"));
+                if (token.isEmpty()) {
+                    token = "${access_token}";
+                    m.variables.putIfAbsent("access_token", "");
+                }
+                String prefix = authVal(auth, "oauth2", "headerPrefix");
+                if (prefix.isEmpty()) {
+                    prefix = "Bearer";
+                }
+                if ("queryParams".equals(authVal(auth, "oauth2", "addTokenTo"))) {
+                    r.query.add(new String[] {"access_token", token});
+                } else {
+                    r.headers.add(new String[] {"Authorization", prefix.trim() + " " + token});
                 }
                 break;
             default:
@@ -251,7 +364,4 @@ public final class PostmanConverter {
     private static String str(JsonObject o, String key, String def) {
         return o != null && o.has(key) && o.get(key).isJsonPrimitive() ? o.get(key).getAsString() : def;
     }
-
-    @SuppressWarnings("unused")
-    private static final Class<?> KEEP = HTTPSamplerBase.class;
 }
