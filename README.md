@@ -85,9 +85,6 @@ A `{{baseUrl}}` that holds a full URL (`https://host:port/path`) is split into p
 
 **GraphQL:** a POST with a JSON body containing a GraphQL `query` (from HAR or Postman) uses JMeter's *GraphQL HTTP Request* sampler (JMeter 5.5+) and is named with the operation, e.g. `POST /graphql [GetUser]`.
 
-**Not converted (yet):** cookies stored in HAR files, OAuth2 token fetching, file uploads, automatic correlation.
-For OpenAPI, optional query parameters are only added when they have an example or default value, and request bodies are generated sample data you should review.
-
 ## Command line (CI, no GUI, no RDP)
 
 ```bash
@@ -141,25 +138,6 @@ Offline build machine? Run `mvn dependency:go-offline` once on a connected machi
 ├── CHANGELOG.md, RELEASE_NOTES.md
 └── LICENSE
 ```
-
-## Releasing a new version
-
-1. Update `<version>` in `pom.xml`, add the version to `plugin-repo/jmeter-import-plugin.json`, and update `CHANGELOG.md` and `RELEASE_NOTES.md`.
-2. Commit, then tag: `git tag v1.2.0 && git push origin v1.2.0`.
-3. GitHub Actions builds and tests the jar and attaches it to the GitHub Release with `RELEASE_NOTES.md` as the description.
-
-The version in the descriptor must match the jar's real version, otherwise Plugins Manager shows an empty details page.
-
-## Publishing to the official JMeter Plugins catalogue
-
-The catalogue (jmeter-plugins.org) is generated from JSON descriptors in the [jmeter-plugins](https://github.com/undera/jmeter-plugins) repository.
-
-1. Make sure a public GitHub Release holds the jar (stable `downloadUrl`).
-2. Fork the jmeter-plugins repository and add your descriptor from `plugin-repo/jmeter-import-plugin.json` under `site/dat/repo/`.
-3. Open a pull request and follow the maintainers' feedback.
-4. Add a screenshot URL (`screenshotUrl`) so the plugin shows an image like other plugins.
-
-See https://jmeter-plugins.org/wiki/ for the current contribution rules.
 
 ## Acknowledgements
 
