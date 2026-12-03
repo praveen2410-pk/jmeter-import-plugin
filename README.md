@@ -44,7 +44,7 @@ One entry, one dialog. The **File type** list defaults to *Auto-detect*; pick HA
 Add this line to `<JMETER_HOME>/bin/user.properties`, then restart JMeter:
 
 ```properties
-jpgc.repo.address=https://raw.githubusercontent.com/praveen2410-pk/jmeter-import-plugin/main/plugin-repo/jmeter-import-plugin.json
+jpgc.repo.address=[https://raw.githubusercontent.com/praveen2410-pk/jmeter-import-plugin/main/plugin-repo/jmeter-import-plugin.json](https://raw.githubusercontent.com/praveen2410-pk/jmeter-import-plugin/main/plugin-repo/jmeter-import-plugin.json)
 ```
 
 Open **Options > Plugins Manager > Available Plugins**, search for *Postman, HAR & OpenAPI Importer* and install.
@@ -109,7 +109,7 @@ Options: `--type postman|har|openapi`, `--base-url`, `--exclude-host`, `--timers
 Requires JDK 8+ and Maven 3.6+.
 
 ```bash
-git clone https://github.com/praveen2410-pk/jmeter-import-plugin.git
+git clone [https://github.com/praveen2410-pk/jmeter-import-plugin.git](https://github.com/praveen2410-pk/jmeter-import-plugin.git)
 cd jmeter-import-plugin
 mvn clean package
 ```
@@ -145,6 +145,18 @@ Offline build machine? Run `mvn dependency:go-offline` once on a connected machi
 ├── CHANGELOG.md, RELEASE_NOTES.md
 └── LICENSE
 ```
+
+## Roadmap
+
+Upcoming releases will expand this plugin into a **Universal Performance Script Importer**, extracting HTTP requests, hosts, headers, payloads, parameters, variables, and think times into valid `.jmx` plans via offline static parsing (no code execution).
+
+| Phase | Planned support |
+|---|---|
+| **Phase 1** | Universal format auto-detection and **k6** (`.js`, `.mjs`, `.ts`) |
+| **Phase 2** | **Locust** (`.py`) and **Gatling** (Java) |
+| **Phase 3** | **Gatling** (Scala / Kotlin) and **LoadRunner / VuGen** (`.c`, `.usr`) |
+| **Phase 4** | **NeoLoad** (`.nlp` / XML / JSON projects) and safe **ZIP** archive import |
+| **Phase 5** | Conversion summary & warning report in the preview dialog (for dynamic URLs and unsupported custom code) |
 
 ## Acknowledgements
 
