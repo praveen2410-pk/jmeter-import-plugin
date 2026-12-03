@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0
+## 1.1.0
 
 - Tools menu has one entry: **Import Postman / HAR / OpenAPI...** (the separate Postman and HAR entries are gone; the file type is auto-detected)
 - Options tab is built from the files actually loaded: HAR, Postman and OpenAPI specific options only appear when a file of that type is loaded; mixed files show every relevant group
@@ -10,9 +10,6 @@
 - GraphQL requests (HAR and Postman) use the GraphQL HTTP Request sampler and are named with their operation
 - Fix: `NoSuchElementException: Property HTTPsampler.Arguments is unset` when opening a plan generated with *HTTP Request Defaults*
 - Command line: `--scripts`, `--no-graphql`
-
-## 1.1.0
-
 - New unified import dialog with request preview table, per-request selection and host filter
 - Multi-file import (merged into one plan)
 - Swagger 2.0 and OpenAPI 3.x import (JSON and YAML) with `$ref` resolution, sample bodies, servers, tags and security schemes

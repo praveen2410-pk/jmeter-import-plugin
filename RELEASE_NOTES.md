@@ -1,14 +1,12 @@
 Postman, HAR and OpenAPI importer for JMeter. Everything runs offline from the **Tools** menu.
 
-## What's new in 1.2.0
+## What's new in 1.1.0
 
 * One menu entry, auto-detect file type; options shown only for the loaded file types
 * File type filter is enforced; remove a single loaded file
 * Postman pre-request and test scripts as JSR223 Pre / Post Processors (optional)
 * GraphQL requests use the GraphQL HTTP Request sampler
 * Fixed the "HTTPsampler.Arguments is unset" error with HTTP Request Defaults
-
-## What's new in 1.1.0
 
 * One import dialog: add one or many files, preview every request, tick or untick requests and whole hosts
 * Swagger 2.0 and OpenAPI 3.x import (JSON and YAML): sample bodies, path/query/header parameters, servers, tags as folders, security schemes

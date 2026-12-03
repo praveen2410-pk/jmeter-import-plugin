@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **Plugin ID** | `jmeter-postman-har-import` |
-| **Latest version** | 1.2.0 |
+| **Latest version** | 1.1.0 |
 | **Requires** | JMeter 5.5+ (built against 5.6.3), Java 8+ |
 | **License** | Apache 2.0 |
 
@@ -110,7 +110,7 @@ cd jmeter-import-plugin
 mvn clean package
 ```
 
-Output: `target/jmeter-import-plugin-1.2.0.jar` (Gson and SnakeYAML are shaded and relocated, so they never clash with JMeter libraries). Unit tests run as part of the build.
+Output: `target/jmeter-import-plugin-1.1.0.jar` (Gson and SnakeYAML are shaded and relocated, so they never clash with JMeter libraries). Unit tests run as part of the build.
 
 To target another JMeter version: `mvn clean package -Djmeter.version=5.6.3`
 
