@@ -63,6 +63,13 @@ The `.jmx` is saved next to the first source file. With **CSV variables** on, `<
 
 Sample inputs are in [`docs/samples`](docs/samples).
 
+<img width="1677" height="646" alt="image" src="https://github.com/user-attachments/assets/80a932eb-ce97-46ef-8c3c-db36b2c337ed" />
+
+<img width="1673" height="974" alt="image" src="https://github.com/user-attachments/assets/170b4ff1-d76b-4eda-b2cf-8bd708ff6193" />
+
+<img width="1676" height="883" alt="image" src="https://github.com/user-attachments/assets/945f3d47-0fef-4627-bb8b-6a1b1a13b215" />
+
+
 ### What gets converted
 
 | Source | Result in JMX |
