@@ -161,6 +161,10 @@ The catalogue (jmeter-plugins.org) is generated from JSON descriptors in the [jm
 
 See https://jmeter-plugins.org/wiki/ for the current contribution rules.
 
+## Acknowledgements
+
+Parts of this plugin (import dialog, Postman script conversion, GraphQL detection) were developed with assistance from [Claude](https://claude.ai) by Anthropic.
+
 ## License
 
 Licensed under the [Apache License 2.0](LICENSE).
