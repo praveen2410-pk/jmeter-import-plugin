@@ -1,70 +1,166 @@
-# JMeter Import Plugin: Postman Collection + HAR to JMX
+# JMeter Postman, HAR & OpenAPI Importer
 
-Adds two entries to the JMeter **Tools** menu (next to "Import from cURL"):
+> Import **Postman collections**, **HAR files** and **Swagger / OpenAPI specs** into Apache JMeter as ready-to-run test plans (`.jmx`) from the **Tools** menu. Fully offline: no website, no internet, no remote desktop.
 
-- **Import Postman Collection (JSON)...**
-- **Import HAR file...**
+| | |
+|---|---|
+| **Plugin ID** | `jmeter-postman-har-import` |
+| **Latest version** | 1.2.0 |
+| **Requires** | JMeter 5.5+ (built against 5.6.3), Java 8+ |
+| **License** | Apache 2.0 |
 
-Everything runs locally. No internet, website or RDP is needed at runtime.
+## Features
 
-## Build (needs JDK 8+ and Maven, once, on any machine with internet)
+| Area | What you get |
+|---|---|
+| **Formats** | Postman Collection v2.0 / v2.1, HAR 1.2, Swagger 2.0, OpenAPI 3.x (JSON and YAML), auto-detected |
+| **One dialog** | Pick one or many files, preview every request in a table, tick or untick requests before generating |
+| **Host filter** | Untick hosts (analytics, CDNs, third parties) to drop all their requests at once |
+| **Thread Group** | Threads, ramp-up and loop count set in the dialog |
+| **Base URL override** | Point every request at another environment, e.g. `https://staging.acme.io:8443/api` |
+| **HAR extras** | Recorded waiting time as Constant Timers, pages as Transaction Controllers, skip static files, cookies |
+| **Assertions** | Response Code assertions from the recorded HAR status, Postman `status` tests and documented OpenAPI 2xx responses |
+| **Postman extras** | Environment file import, Bearer / Basic / API key (header or query) / OAuth2, folder auth inheritance, dynamic variables, pre-request script hint in the sampler comment |
+| **OpenAPI extras** | `$ref` resolution, sample request bodies from schemas and examples, path / query / header / form parameters, servers and variables, tags as folders, security schemes |
+| **Variables** | `{{var}}` becomes `${var}`; optional `${host}` variables; optional CSV Data Set Config instead of User Defined Variables |
+| **Other** | HTTP Request Defaults, HTTP Cookie Manager, replace / merge into the open plan, command-line converter for CI |
 
-```bash
-mvn clean package
+### Tools menu
+
+- **Import Postman / HAR / OpenAPI...** (auto-detects the file type)
+
+One entry, one dialog. The **File type** list defaults to *Auto-detect*; pick HAR, Postman or OpenAPI to accept only that format.
+
+## Installation
+
+### Option 1: Manual (works offline)
+
+1. Download `jmeter-import-plugin-<version>.jar` from the [Releases](../../releases) page.
+2. Copy it to `<JMETER_HOME>/lib/ext/` (not `bin/`).
+3. Restart JMeter. The import entries appear under **Tools**.
+
+### Option 2: JMeter Plugins Manager (custom repository)
+
+Add this line to `<JMETER_HOME>/bin/user.properties`, then restart JMeter:
+
+```properties
+jpgc.repo.address=https://raw.githubusercontent.com/praveen2410-pk/jmeter-import-plugin/main/plugin-repo/jmeter-import-plugin.json
 ```
 
-Output: `target/jmeter-import-plugin-1.0.0.jar` (Gson is bundled and relocated inside it).
+Open **Options > Plugins Manager > Available Plugins**, search for *Postman, HAR & OpenAPI Importer* and install.
 
-Offline build machine? Run `mvn dependency:go-offline` once on a connected machine
-and copy the `~/.m2` folder across.
+> Once the plugin is accepted into the official catalogue on jmeter-plugins.org, no extra property is needed.
 
-## Install
+## Usage
 
-Copy the jar to **`<JMETER_HOME>/lib/ext/`** (not `bin/`), then restart JMeter.
-Tools menu now shows the two new items.
+1. **Tools > Import Postman / HAR / OpenAPI...**
+2. **Add file(s)...** and, for Postman, optionally a **Postman environment** file. The requests appear in the table. Use **Remove selected** (or the Delete key) to drop one file, **Clear all** to drop everything.
+3. Untick requests or hosts you do not want.
+4. On the **Options** tab set threads, base URL and the extras you need. Only the options that apply to the loaded file types are shown (HAR, Postman, OpenAPI or a mix).
+5. Choose **Replace current plan**, **Merge into current plan** or **Save .jmx only**, then **Import**.
 
-## What gets converted
+The `.jmx` is saved next to the first source file. With **CSV variables** on, `<name>_variables.csv` is saved beside it too.
+
+Sample inputs are in [`docs/samples`](docs/samples).
+
+### What gets converted
 
 | Source | Result in JMX |
 |---|---|
-| Collection name | Test Plan name |
-| Collection variables | User Defined Variables (`{{var}}` becomes `${var}`) |
-| Folders | Simple Controllers (nested) |
-| Requests | HTTP Request samplers (method, host, port, path, query) |
+| Collection / API / HAR name | Test Plan name |
+| Variables, environments, path parameters | User Defined Variables (or CSV Data Set Config) |
+| Folders / tags | Simple Controllers (nested) |
+| HAR pages | Transaction Controllers |
+| Requests | HTTP Request samplers (method, protocol, host, port, path, query) |
 | Headers | HTTP Header Manager per sampler |
-| Body raw / urlencoded / form-data / graphql | Body Data / parameters / multipart |
-| Auth bearer / basic / apikey (header) | Authorization header |
-| HAR entries | One HTTP sampler per entry, noisy browser headers skipped |
+| Body: raw / urlencoded / form-data / GraphQL / JSON schema | Body Data / parameters / multipart |
+| Auth | `Authorization` or API key header / query parameter |
+| Recorded waiting time | Constant Timer per sampler |
+| Recorded or documented status | Response Assertion (Response Code, equals) |
 
-Postman dynamic vars mapped: `$guid`, `$randomUUID`, `$timestamp`, `$randomInt`.
+Postman dynamic variables mapped: `$guid`, `$randomUUID`, `$timestamp`, `$randomInt`.
+A `{{baseUrl}}` that holds a full URL (`https://host:port/path`) is split into protocol, host, port and path using the variable's value (environment values win over collection values).
 
-Not converted: Postman pre-request/test scripts, cookies, OAuth2 flows, file uploads.
+**Postman scripts:** with *Include Postman scripts* ticked, collection, folder and request pre-request scripts become JSR223 PreProcessors and test scripts become JSR223 PostProcessors (Groovy). A "Postman compatibility (pm API)" element in the Thread Group provides the common `pm.*` calls (`pm.variables / environment / collectionVariables / globals`, `pm.response.json() / code / text()`, `pm.test`, `pm.expect(...)`). The original JavaScript is kept as a comment at the bottom of every script. Unsupported calls (`pm.sendRequest`, `pm.setNextRequest`, request mutation) are logged when the test runs.
 
-## Publish to the JMeter Plugins Manager
+**GraphQL:** a POST with a JSON body containing a GraphQL `query` (from HAR or Postman) uses JMeter's *GraphQL HTTP Request* sampler (JMeter 5.5+) and is named with the operation, e.g. `POST /graphql [GetUser]`.
 
-1. Host the jar at a public, stable URL (GitHub Releases works).
-2. Create a descriptor and submit it per https://jmeter-plugins.org (contribution guide,
-   pull request to the plugins repository). Example entry:
+**Not converted (yet):** cookies stored in HAR files, OAuth2 token fetching, file uploads, automatic correlation.
+For OpenAPI, optional query parameters are only added when they have an example or default value, and request bodies are generated sample data you should review.
 
-```json
-[{
-  "id": "local-import-postman-har",
-  "name": "Import Postman Collection and HAR to JMX",
-  "description": "Tools menu actions to convert Postman collections and HAR files to JMX offline.",
-  "screenshotUrl": "",
-  "helpUrl": "https://github.com/YOU/jmeter-import-plugin",
-  "vendor": "YOUR NAME",
-  "markerClass": "com.localtools.jmeter.importer.ImportCommand",
-  "versions": {
-    "1.0.0": {
-      "changes": "Initial release",
-      "downloadUrl": "https://github.com/YOU/jmeter-import-plugin/releases/download/v1.0.0/jmeter-import-plugin-1.0.0.jar",
-      "libs": {},
-      "depends": []
-    }
-  }
-}]
+## Command line (CI, no GUI, no RDP)
+
+```bash
+java -Djmeter.home=$JMETER_HOME \
+     -cp "$JMETER_HOME/lib/*:$JMETER_HOME/lib/ext/*" \
+     com.localtools.jmeter.importer.Cli collection.json \
+     --env dev.postman_environment.json -o plan.jmx \
+     --threads 10 --loops 5 --assertions --defaults --cookies
 ```
 
-For private/company use, host that JSON yourself and point JMeter at it with
-`jpgc.repo.address=https://your-host/repo.json` in `user.properties`.
+Options: `--type postman|har|openapi`, `--base-url`, `--exclude-host`, `--timers`, `--skip-static`, `--no-pages`, `--host-var`, `--csv`, `--ramp-up`, `--scripts`, `--no-graphql`. Multiple input files are merged into one plan. On Windows use `;` as the classpath separator.
+
+## Build from source
+
+Requires JDK 8+ and Maven 3.6+.
+
+```bash
+git clone https://github.com/praveen2410-pk/jmeter-import-plugin.git
+cd jmeter-import-plugin
+mvn clean package
+```
+
+Output: `target/jmeter-import-plugin-1.2.0.jar` (Gson and SnakeYAML are shaded and relocated, so they never clash with JMeter libraries). Unit tests run as part of the build.
+
+To target another JMeter version: `mvn clean package -Djmeter.version=5.6.3`
+
+Offline build machine? Run `mvn dependency:go-offline` once on a connected machine and copy the `~/.m2` folder across.
+
+## Project layout
+
+```
+.
+├── pom.xml
+├── src/main/java/com/localtools/jmeter/importer/
+│   ├── ImportMenuCreator.java   # Tools menu entry
+│   ├── ImportCommand.java       # menu action -> dialog
+│   ├── ImportDialog.java        # source, preview, options, output
+│   ├── Importer.java            # file reading + format detection (JSON / YAML)
+│   ├── PostmanConverter.java    # Postman collection / environment -> model
+│   ├── HarConverter.java        # HAR -> model
+│   ├── OpenApiConverter.java    # Swagger / OpenAPI -> model
+│   ├── ImportModel.java, Req.java, ImportOptions.java
+│   ├── PlanWriter.java          # model + options -> JMeter test plan
+│   ├── ScriptConverter.java     # Postman JS -> Groovy for JSR223
+│   ├── GraphQl.java             # GraphQL request detection
+│   └── Cli.java                 # headless converter
+├── src/test/                    # unit tests + sample files
+├── docs/samples/                # example Postman, HAR and OpenAPI inputs
+├── plugin-repo/jmeter-import-plugin.json   # Plugins Manager descriptor
+├── .github/workflows/build.yml  # CI build, tests, release jar
+├── CHANGELOG.md, RELEASE_NOTES.md
+└── LICENSE
+```
+
+## Releasing a new version
+
+1. Update `<version>` in `pom.xml`, add the version to `plugin-repo/jmeter-import-plugin.json`, and update `CHANGELOG.md` and `RELEASE_NOTES.md`.
+2. Commit, then tag: `git tag v1.2.0 && git push origin v1.2.0`.
+3. GitHub Actions builds and tests the jar and attaches it to the GitHub Release with `RELEASE_NOTES.md` as the description.
+
+The version in the descriptor must match the jar's real version, otherwise Plugins Manager shows an empty details page.
+
+## Publishing to the official JMeter Plugins catalogue
+
+The catalogue (jmeter-plugins.org) is generated from JSON descriptors in the [jmeter-plugins](https://github.com/undera/jmeter-plugins) repository.
+
+1. Make sure a public GitHub Release holds the jar (stable `downloadUrl`).
+2. Fork the jmeter-plugins repository and add your descriptor from `plugin-repo/jmeter-import-plugin.json` under `site/dat/repo/`.
+3. Open a pull request and follow the maintainers' feedback.
+4. Add a screenshot URL (`screenshotUrl`) so the plugin shows an image like other plugins.
+
+See https://jmeter-plugins.org/wiki/ for the current contribution rules.
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE).

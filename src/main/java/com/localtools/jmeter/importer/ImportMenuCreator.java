@@ -7,7 +7,7 @@ import javax.swing.MenuElement;
 import org.apache.jmeter.gui.action.ActionRouter;
 import org.apache.jmeter.gui.plugin.MenuCreator;
 
-/** Adds "Import Postman Collection" and "Import HAR" under the JMeter Tools menu. */
+/** Adds the import entries under the JMeter Tools menu. */
 public class ImportMenuCreator implements MenuCreator {
 
     @Override
@@ -15,15 +15,16 @@ public class ImportMenuCreator implements MenuCreator {
         if (location != MENU_LOCATION.TOOLS) {
             return new JMenuItem[0];
         }
-        JMenuItem postman = new JMenuItem("Import Postman Collection (JSON)");
-        postman.setActionCommand(ImportCommand.IMPORT_POSTMAN);
-        postman.addActionListener(ActionRouter.getInstance());
+        return new JMenuItem[] {
+            item("Import Postman / HAR / OpenAPI...", ImportCommand.IMPORT_ANY)
+        };
+    }
 
-        JMenuItem har = new JMenuItem("Import HAR file");
-        har.setActionCommand(ImportCommand.IMPORT_HAR);
-        har.addActionListener(ActionRouter.getInstance());
-
-        return new JMenuItem[] {postman, har};
+    private static JMenuItem item(String text, String command) {
+        JMenuItem i = new JMenuItem(text);
+        i.setActionCommand(command);
+        i.addActionListener(ActionRouter.getInstance());
+        return i;
     }
 
     @Override

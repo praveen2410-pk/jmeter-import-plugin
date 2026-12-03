@@ -1,0 +1,25 @@
+[
+  {
+    "id": "jmeter-postman-har-import",
+    "name": "Postman, HAR & OpenAPI Importer",
+    "description": "Import Postman collections, HAR files and Swagger/OpenAPI specs into JMeter as test plans from the Tools menu. Works fully offline.",
+    "screenshotUrl": "",
+    "helpUrl": "https://github.com/praveen2410-pk/jmeter-import-plugin",
+    "vendor": "praveen2410-pk",
+    "markerClass": "com.localtools.jmeter.importer.ImportCommand",
+    "versions": {
+      "1.2.0": {
+        "changes": "Single auto-detect import entry; options shown per loaded file type; per-file remove and file type filter; Postman pre-request/test scripts as JSR223 Pre/Post Processors; GraphQL HTTP Request sampler; fix for HTTP Request Defaults load error.",
+        "downloadUrl": "https://github.com/praveen2410-pk/jmeter-import-plugin/releases/download/v1.2.0/jmeter-import-plugin-1.2.0.jar",
+        "libs": {},
+        "depends": []
+      },
+      "1.1.0": {
+        "changes": "Import dialog with request preview and host filter; HAR timers, cookies, assertions and pages; Postman environments, OAuth2 and test status assertions; Swagger/OpenAPI 2.0/3.x JSON and YAML; base URL override, ${host} variables, CSV variables, multi-file import and a command-line converter.",
+        "downloadUrl": "https://github.com/praveen2410-pk/jmeter-import-plugin/releases/download/v1.1.0/jmeter-import-plugin-1.1.0.jar",
+        "libs": {},
+        "depends": []
+      }
+    }
+  }
+]

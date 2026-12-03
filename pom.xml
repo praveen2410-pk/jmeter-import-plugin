@@ -6,9 +6,22 @@
 
   <groupId>com.localtools</groupId>
   <artifactId>jmeter-import-plugin</artifactId>
-  <version>1.0.0</version>
+  <version>1.2.0</version>
   <packaging>jar</packaging>
-  <name>JMeter Import Plugin (Postman + HAR to JMX)</name>
+
+  <name>JMeter Postman, HAR and OpenAPI Importer</name>
+  <description>Tools menu actions to import Postman collections, HAR files and Swagger/OpenAPI specs into JMeter as JMX, offline.</description>
+  <url>https://github.com/praveen2410-pk/jmeter-import-plugin</url>
+  <licenses>
+    <license>
+      <name>Apache License, Version 2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+    </license>
+  </licenses>
+  <scm>
+    <url>https://github.com/praveen2410-pk/jmeter-import-plugin</url>
+    <connection>scm:git:https://github.com/praveen2410-pk/jmeter-import-plugin.git</connection>
+  </scm>
 
   <properties>
     <maven.compiler.source>1.8</maven.compiler.source>
@@ -31,11 +44,30 @@
       <version>${jmeter.version}</version>
       <scope>provided</scope>
     </dependency>
-    <!-- Bundled (shaded + relocated) so it never clashes with JMeter's libs -->
+    <dependency>
+      <groupId>org.apache.jmeter</groupId>
+      <artifactId>ApacheJMeter_components</artifactId>
+      <version>${jmeter.version}</version>
+      <scope>provided</scope>
+    </dependency>
+
+    <!-- Bundled (shaded + relocated) so they never clash with JMeter's own libraries -->
     <dependency>
       <groupId>com.google.code.gson</groupId>
       <artifactId>gson</artifactId>
       <version>2.10.1</version>
+    </dependency>
+    <dependency>
+      <groupId>org.yaml</groupId>
+      <artifactId>snakeyaml</artifactId>
+      <version>2.2</version>
+    </dependency>
+
+    <dependency>
+      <groupId>junit</groupId>
+      <artifactId>junit</artifactId>
+      <version>4.13.2</version>
+      <scope>test</scope>
     </dependency>
   </dependencies>
 
@@ -52,12 +84,31 @@
             <configuration>
               <createDependencyReducedPom>false</createDependencyReducedPom>
               <artifactSet>
-                <includes><include>com.google.code.gson:gson</include></includes>
+                <includes>
+                  <include>com.google.code.gson:gson</include>
+                  <include>org.yaml:snakeyaml</include>
+                </includes>
               </artifactSet>
+              <filters>
+                <filter>
+                  <artifact>*:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/*.SF</exclude>
+                    <exclude>META-INF/*.DSA</exclude>
+                    <exclude>META-INF/*.RSA</exclude>
+                    <exclude>META-INF/versions/**</exclude>
+                    <exclude>module-info.class</exclude>
+                  </excludes>
+                </filter>
+              </filters>
               <relocations>
                 <relocation>
                   <pattern>com.google.gson</pattern>
                   <shadedPattern>com.localtools.jmeter.importer.shaded.gson</shadedPattern>
+                </relocation>
+                <relocation>
+                  <pattern>org.yaml.snakeyaml</pattern>
+                  <shadedPattern>com.localtools.jmeter.importer.shaded.snakeyaml</shadedPattern>
                 </relocation>
               </relocations>
             </configuration>
