@@ -141,10 +141,6 @@ Offline build machine? Run `mvn dependency:go-offline` once on a connected machi
 
 ## Acknowledgements
 
-Developed with assistance from Claude (Anthropic).
-
-## Acknowledgements
-
 Parts of this plugin (import dialog, Postman script conversion, GraphQL detection) were developed with assistance from [Claude](https://claude.ai) by Anthropic.
 
 ## License
