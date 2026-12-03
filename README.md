@@ -62,13 +62,11 @@ Open **Options > Plugins Manager > Available Plugins**, search for *Postman, HAR
 The `.jmx` is saved next to the first source file. With **CSV variables** on, `<name>_variables.csv` is saved beside it too.
 
 Sample inputs are in [`docs/samples`](docs/samples).
+![Import Options](docs/samples/sc2.png)
 
-<img width="1677" height="646" alt="image" src="https://github.com/user-attachments/assets/80a932eb-ce97-46ef-8c3c-db36b2c337ed" />
+![Import Dialog](docs/samples/sc1.png)
 
-<img width="1673" height="974" alt="image" src="https://github.com/user-attachments/assets/170b4ff1-d76b-4eda-b2cf-8bd708ff6193" />
-
-<img width="1676" height="883" alt="image" src="https://github.com/user-attachments/assets/945f3d47-0fef-4627-bb8b-6a1b1a13b215" />
-
+![Generated JMX Plan](docs/samples/sc3.png)
 
 ### What gets converted
 
