@@ -1,4 +1,4 @@
-# JMeter Script Importer (Postman, HAR, OpenAPI, k6)
+# JMeter Postman, HAR & OpenAPI Importer
 
 > Import **Postman collections**, **HAR files** and **Swagger / OpenAPI specs** into Apache JMeter as ready-to-run test plans (`.jmx`) from the **Tools** menu. Fully offline: no website, no internet, no remote desktop.
 
@@ -31,29 +31,6 @@
 
 One entry, one dialog. The **File type** list defaults to *Auto-detect*; pick HAR, Postman or OpenAPI to accept only that format.
 
-## k6 scripts (new)
-
-Import `.js`, `.mjs` and `.ts` k6 scripts through the same dialog (File type: *Auto-detect* or *k6 script*).
-Scripts are **parsed, never executed**. Constants, template literals, `JSON.stringify`, helper functions,
-`__ENV.X || 'default'`, `group()`, `sleep()` and `check(res, {... r.status === 200})` are followed statically.
-
-| k6 | JMeter |
-|---|---|
-| `http.get/post/put/patch/del/head/options/request/batch` | HTTP Request sampler with the same method (host, port, path, protocol split into separate fields) |
-| `params.headers`, `params.cookies`, `auth: 'basic'` / `user:pass@` URLs | Header Manager entries (`Authorization: Basic ...`) |
-| string / `JSON.stringify(...)` body | raw body; object body -> form parameters; `http.file` -> multipart (file must be selected manually) |
-| `group(name, fn)` | Transaction/page folder |
-| `sleep(n)` | Constant Timer on the **next** request (a trailing `sleep` is reported, not converted) |
-| `check(res, { r.status === N })` | Response Code assertion |
-| `__ENV.NAME` | JMeter variable `${NAME}` in User Defined Variables |
-| `res.json(..)`, random values, data files | kept as `${variable}` and reported as a warning on the request |
-
-Limitations (reported as warnings in the import dialog and in each sampler's comment, nothing is dropped silently):
-k6 load options (`vus`, `stages`, `thresholds`) are not converted; body/header checks other than status are not converted;
-`http.batch` runs sequentially; loops over unknown data are imported once; if/else with an unknown condition imports both branches;
-digest/NTLM auth, `redirects` and `timeout` options are not converted; TypeScript is supported by skipping type syntax (no type checking).
-Samples: `samples/k6/`.
-
 ## Installation
 
 ### Option 1: Manual (works offline)
@@ -67,7 +44,7 @@ Samples: `samples/k6/`.
 Add this line to `<JMETER_HOME>/bin/user.properties`, then restart JMeter:
 
 ```properties
-jpgc.repo.address=https://raw.githubusercontent.com/praveen2410-pk/jmeter-import-plugin/main/plugin-repo/jmeter-import-plugin.json
+jpgc.repo.address=[https://raw.githubusercontent.com/praveen2410-pk/jmeter-import-plugin/main/plugin-repo/jmeter-import-plugin.json](https://raw.githubusercontent.com/praveen2410-pk/jmeter-import-plugin/main/plugin-repo/jmeter-import-plugin.json)
 ```
 
 Open **Options > Plugins Manager > Available Plugins**, search for *Postman, HAR & OpenAPI Importer* and install.
@@ -85,6 +62,11 @@ Open **Options > Plugins Manager > Available Plugins**, search for *Postman, HAR
 The `.jmx` is saved next to the first source file. With **CSV variables** on, `<name>_variables.csv` is saved beside it too.
 
 Sample inputs are in [`docs/samples`](docs/samples).
+![Import Options](docs/samples/sc2.png)
+
+![Import Dialog](docs/samples/sc1.png)
+
+![Generated JMX Plan](docs/samples/sc3.png)
 
 ### What gets converted
 
@@ -108,9 +90,6 @@ A `{{baseUrl}}` that holds a full URL (`https://host:port/path`) is split into p
 
 **GraphQL:** a POST with a JSON body containing a GraphQL `query` (from HAR or Postman) uses JMeter's *GraphQL HTTP Request* sampler (JMeter 5.5+) and is named with the operation, e.g. `POST /graphql [GetUser]`.
 
-**Not converted (yet):** cookies stored in HAR files, OAuth2 token fetching, file uploads, automatic correlation.
-For OpenAPI, optional query parameters are only added when they have an example or default value, and request bodies are generated sample data you should review.
-
 ## Command line (CI, no GUI, no RDP)
 
 ```bash
@@ -128,7 +107,7 @@ Options: `--type postman|har|openapi`, `--base-url`, `--exclude-host`, `--timers
 Requires JDK 8+ and Maven 3.6+.
 
 ```bash
-git clone https://github.com/praveen2410-pk/jmeter-import-plugin.git
+git clone [https://github.com/praveen2410-pk/jmeter-import-plugin.git](https://github.com/praveen2410-pk/jmeter-import-plugin.git)
 cd jmeter-import-plugin
 mvn clean package
 ```
@@ -165,24 +144,21 @@ Offline build machine? Run `mvn dependency:go-offline` once on a connected machi
 └── LICENSE
 ```
 
-## Releasing a new version
+## Roadmap
 
-1. Update `<version>` in `pom.xml`, add the version to `plugin-repo/jmeter-import-plugin.json`, and update `CHANGELOG.md` and `RELEASE_NOTES.md`.
-2. Commit, then tag: `git tag v1.2.0 && git push origin v1.2.0`.
-3. GitHub Actions builds and tests the jar and attaches it to the GitHub Release with `RELEASE_NOTES.md` as the description.
+Upcoming releases will expand this plugin into a **Universal Performance Script Importer**, extracting HTTP requests, hosts, headers, payloads, parameters, variables, and think times into valid `.jmx` plans via offline static parsing (no code execution).
 
-The version in the descriptor must match the jar's real version, otherwise Plugins Manager shows an empty details page.
+| Phase | Planned support |
+|---|---|
+| **Phase 1** | Universal format auto-detection and **k6** (`.js`, `.mjs`, `.ts`) |
+| **Phase 2** | **Locust** (`.py`) and **Gatling** (Java) |
+| **Phase 3** | **Gatling** (Scala / Kotlin) and **LoadRunner / VuGen** (`.c`, `.usr`) |
+| **Phase 4** | **NeoLoad** (`.nlp` / XML / JSON projects) and safe **ZIP** archive import |
+| **Phase 5** | Conversion summary & warning report in the preview dialog (for dynamic URLs and unsupported custom code) |
 
-## Publishing to the official JMeter Plugins catalogue
+## Acknowledgements
 
-The catalogue (jmeter-plugins.org) is generated from JSON descriptors in the [jmeter-plugins](https://github.com/undera/jmeter-plugins) repository.
-
-1. Make sure a public GitHub Release holds the jar (stable `downloadUrl`).
-2. Fork the jmeter-plugins repository and add your descriptor from `plugin-repo/jmeter-import-plugin.json` under `site/dat/repo/`.
-3. Open a pull request and follow the maintainers' feedback.
-4. Add a screenshot URL (`screenshotUrl`) so the plugin shows an image like other plugins.
-
-See https://jmeter-plugins.org/wiki/ for the current contribution rules.
+Parts of this plugin (import dialog, Postman script conversion, GraphQL detection) were developed with assistance from [Claude](https://claude.ai) by Anthropic.
 
 ## License
 
