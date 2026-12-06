@@ -21,10 +21,11 @@ import com.google.gson.JsonParser;
 public final class Importer {
 
     public enum Type {
-        AUTO("Auto-detect (HAR / Postman / OpenAPI)"),
+        AUTO("Auto-detect"),
         POSTMAN("Postman collection"),
         HAR("HAR file"),
-        OPENAPI("Swagger / OpenAPI");
+        OPENAPI("Swagger / OpenAPI"),
+        K6("k6 script");
 
         private final String label;
 
@@ -38,7 +39,13 @@ public final class Importer {
 
         /** Short name used in messages and lists. */
         public String shortName() {
-            return this == POSTMAN ? "Postman" : this == OPENAPI ? "OpenAPI" : this == HAR ? "HAR" : "Auto";
+            switch (this) {
+                case POSTMAN: return "Postman";
+                case OPENAPI: return "OpenAPI";
+                case HAR: return "HAR";
+                case K6: return "k6";
+                default: return "Auto";
+            }
         }
 
         @Override
@@ -51,6 +58,9 @@ public final class Importer {
     }
 
     public static ImportModel load(File file, Type type, File environment) throws IOException {
+        if (SourceDetector.isScript(file.getName())) {
+            return loadScript(file, type);
+        }
         JsonObject root = readRoot(file);
         Type actual = detect(root);
         if (type != Type.AUTO && type != actual) {
@@ -77,6 +87,27 @@ public final class Importer {
         return m;
     }
 
+    /** Script sources (k6 ...): detected by extension and content, parsed statically, never executed. */
+    private static ImportModel loadScript(File file, Type type) throws IOException {
+        String text = SourceDetector.readText(file);
+        Type actual = SourceDetector.detectScript(file.getName(), text);
+        if (actual == null) {
+            throw new IOException(SourceDetector.unknownMessage(file.getName()));
+        }
+        if (type != Type.AUTO && type != actual) {
+            throw new IOException("This is a " + actual.shortName() + " script, but File type is set to "
+                    + type.shortName() + ". Change File type to Auto-detect or " + actual.shortName() + ".");
+        }
+        ImportModel m;
+        try {
+            m = K6Converter.convert(text, file.getName());
+        } catch (RuntimeException | StackOverflowError e) {
+            throw new IOException("Cannot convert " + file.getName() + ": " + e, e);
+        }
+        m.type = actual;
+        return m;
+    }
+
     public static Type detect(JsonObject root) throws IOException {
         if (root.has("log") && root.get("log").isJsonObject()) {
             return Type.HAR;
@@ -87,7 +118,7 @@ public final class Importer {
         if (root.has("item") || root.has("info")) {
             return Type.POSTMAN;
         }
-        throw new IOException("Unrecognised file: expected a Postman collection, a HAR file or a Swagger/OpenAPI document.");
+        throw new IOException("Unrecognised file: expected a Postman collection, a HAR file, a Swagger/OpenAPI document or a supported script.");
     }
 
     static JsonObject readRoot(File file) throws IOException {
