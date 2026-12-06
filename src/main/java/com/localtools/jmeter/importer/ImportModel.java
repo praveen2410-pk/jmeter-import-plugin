@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Format-neutral result of parsing one Postman / HAR / OpenAPI file. */
+/** Format-neutral result of parsing one source file (Postman, HAR, OpenAPI, k6 ...). */
 public final class ImportModel {
 
     /** A folder (Simple Controller), a page (Transaction Controller) or a request. */
@@ -49,12 +49,31 @@ public final class ImportModel {
     public String rootPreScript;          // collection level Postman scripts
     public String rootTestScript;
     public final Map<String, String> variables = new LinkedHashMap<>();
+    /** Import-level notes: unsupported constructs, options that were not converted, parse problems ... */
+    public final List<String> warnings = new ArrayList<>();
     public final Node root = Node.folder("root");
 
     public List<Node> requests() {
         List<Node> out = new ArrayList<>();
         collect(root, out);
         return out;
+    }
+
+    public void warn(String message) {
+        if (message != null && !warnings.contains(message)) {
+            warnings.add(message);
+        }
+    }
+
+    /** Number of requests that carry at least one conversion warning. */
+    public int requestsWithWarnings() {
+        int n = 0;
+        for (Node r : requests()) {
+            if (!r.req.warnings.isEmpty()) {
+                n++;
+            }
+        }
+        return n;
     }
 
     public Set<String> hosts() {

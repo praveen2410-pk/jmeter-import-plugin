@@ -1,4 +1,4 @@
-# JMeter Postman, HAR & OpenAPI Importer
+# JMeter Script Importer (Postman, HAR, OpenAPI, k6)
 
 > Import **Postman collections**, **HAR files** and **Swagger / OpenAPI specs** into Apache JMeter as ready-to-run test plans (`.jmx`) from the **Tools** menu. Fully offline: no website, no internet, no remote desktop.
 
@@ -30,6 +30,29 @@
 - **Import Postman / HAR / OpenAPI...** (auto-detects the file type)
 
 One entry, one dialog. The **File type** list defaults to *Auto-detect*; pick HAR, Postman or OpenAPI to accept only that format.
+
+## k6 scripts (new)
+
+Import `.js`, `.mjs` and `.ts` k6 scripts through the same dialog (File type: *Auto-detect* or *k6 script*).
+Scripts are **parsed, never executed**. Constants, template literals, `JSON.stringify`, helper functions,
+`__ENV.X || 'default'`, `group()`, `sleep()` and `check(res, {... r.status === 200})` are followed statically.
+
+| k6 | JMeter |
+|---|---|
+| `http.get/post/put/patch/del/head/options/request/batch` | HTTP Request sampler with the same method (host, port, path, protocol split into separate fields) |
+| `params.headers`, `params.cookies`, `auth: 'basic'` / `user:pass@` URLs | Header Manager entries (`Authorization: Basic ...`) |
+| string / `JSON.stringify(...)` body | raw body; object body -> form parameters; `http.file` -> multipart (file must be selected manually) |
+| `group(name, fn)` | Transaction/page folder |
+| `sleep(n)` | Constant Timer on the **next** request (a trailing `sleep` is reported, not converted) |
+| `check(res, { r.status === N })` | Response Code assertion |
+| `__ENV.NAME` | JMeter variable `${NAME}` in User Defined Variables |
+| `res.json(..)`, random values, data files | kept as `${variable}` and reported as a warning on the request |
+
+Limitations (reported as warnings in the import dialog and in each sampler's comment, nothing is dropped silently):
+k6 load options (`vus`, `stages`, `thresholds`) are not converted; body/header checks other than status are not converted;
+`http.batch` runs sequentially; loops over unknown data are imported once; if/else with an unknown condition imports both branches;
+digest/NTLM auth, `redirects` and `timeout` options are not converted; TypeScript is supported by skipping type syntax (no type checking).
+Samples: `samples/k6/`.
 
 ## Installation
 

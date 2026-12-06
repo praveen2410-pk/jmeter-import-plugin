@@ -1,6 +1,10 @@
 # Changelog
 
-## 1.1.0
+## Unreleased
+
+- Phase 1 of the universal importer: content-based file detection, per-request/per-import conversion warnings, k6 converter (.js/.mjs/.ts) with a tolerant JS/TS parser (no code execution), warnings column + import notes in the dialog.
+
+## 1.1.1
 
 - Tools menu has one entry: **Import Postman / HAR / OpenAPI...** (the separate Postman and HAR entries are gone; the file type is auto-detected)
 - Options tab is built from the files actually loaded: HAR, Postman and OpenAPI specific options only appear when a file of that type is loaded; mixed files show every relevant group

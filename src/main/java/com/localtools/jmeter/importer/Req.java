@@ -6,7 +6,7 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Neutral request model filled by the Postman / HAR / OpenAPI converters. */
+/** Neutral HTTP request model filled by all converters (Postman, HAR, OpenAPI, k6 ...). */
 public final class Req {
 
     private static final Pattern URL_RE = Pattern.compile(
@@ -34,6 +34,15 @@ public final class Req {
     public final List<String[]> headers = new ArrayList<>();
     public final List<String[]> query = new ArrayList<>();
     public final List<String[]> form = new ArrayList<>();
+    /** Things that could not be converted exactly (dynamic values, unsupported options ...). Shown in the preview. */
+    public final List<String> warnings = new ArrayList<>();
+    public int sourceLine;              // line in the imported script, 0 = unknown
+
+    public void warn(String message) {
+        if (message != null && !warnings.contains(message)) {
+            warnings.add(message);
+        }
+    }
 
     /** protocol, host, port, path, rawQuery of {@link #url}; never null entries. */
     public String[] parts() {

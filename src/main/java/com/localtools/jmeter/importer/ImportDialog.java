@@ -136,7 +136,7 @@ public final class ImportDialog extends JDialog {
 
     private final AbstractTableModel tableModel = new AbstractTableModel() {
         private static final long serialVersionUID = 1L;
-        private final String[] cols = {"Import", "Method", "Type", "Name", "URL"};
+        private final String[] cols = {"Import", "Method", "Type", "Name", "URL", "Warnings"};
 
         @Override
         public int getRowCount() {
@@ -171,7 +171,8 @@ public final class ImportDialog extends JDialog {
                 case 1: return n.req.method;
                 case 2: return n.req.graphql ? "GraphQL" : "HTTP";
                 case 3: return n.name;
-                default: return n.req.url;
+                case 4: return n.req.url;
+                default: return n.req.warnings.isEmpty() ? "" : "\u26A0 " + n.req.warnings.size();
             }
         }
 
@@ -185,7 +186,7 @@ public final class ImportDialog extends JDialog {
 
     private ImportDialog(Component owner, Importer.Type preset, ActionEvent event) {
         super(owner instanceof java.awt.Frame ? (java.awt.Frame) owner : null,
-                "Import Postman / HAR / OpenAPI", true);
+                "Import Script / Collection into JMeter", true);
         this.event = event;
         typeBox.setSelectedItem(preset);
         typeBox.addActionListener(e -> {
@@ -195,7 +196,7 @@ public final class ImportDialog extends JDialog {
         });
 
         groups.add(new Group(EnumSet.noneOf(Importer.Type.class), cookies, defaults, assertions, hostVar));
-        groups.add(new Group(EnumSet.of(Importer.Type.HAR), timers, skipStatic, pages));
+        groups.add(new Group(EnumSet.of(Importer.Type.HAR, Importer.Type.K6), timers, skipStatic, pages));
         groups.add(new Group(EnumSet.of(Importer.Type.POSTMAN), scripts, scriptsPre, scriptsTest));
         groups.add(new Group(EnumSet.of(Importer.Type.HAR, Importer.Type.POSTMAN), graphql));
         groups.add(new Group(EnumSet.of(Importer.Type.POSTMAN, Importer.Type.OPENAPI), csv));
@@ -285,8 +286,28 @@ public final class ImportDialog extends JDialog {
         north.add(envRow, BorderLayout.SOUTH);
         top.add(north, BorderLayout.NORTH);
 
-        JTable table = new JTable(tableModel);
+        JTable table = new JTable(tableModel) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public String getToolTipText(java.awt.event.MouseEvent e) {
+                int row = rowAtPoint(e.getPoint());
+                if (row < 0 || row >= rows.size()) {
+                    return null;
+                }
+                Req r = rows.get(row).req;
+                StringBuilder sb = new StringBuilder("<html><b>").append(esc(r.method)).append(' ').append(esc(r.url)).append("</b>");
+                if (r.body != null && !r.body.isEmpty()) {
+                    sb.append("<br>Body: ").append(esc(r.body.length() > 300 ? r.body.substring(0, 300) + "..." : r.body));
+                }
+                for (String w : r.warnings) {
+                    sb.append("<br>\u26A0 ").append(esc(w));
+                }
+                return sb.append("</html>").toString();
+            }
+        };
         table.getColumnModel().getColumn(0).setMaxWidth(60);
+        table.getColumnModel().getColumn(5).setMaxWidth(80);
         table.getColumnModel().getColumn(1).setMaxWidth(80);
         table.getColumnModel().getColumn(2).setMaxWidth(80);
 
@@ -356,9 +377,11 @@ public final class ImportDialog extends JDialog {
                 return new FileNameExtensionFilter("Postman collections (*.json)", "json");
             case OPENAPI:
                 return new FileNameExtensionFilter("Swagger / OpenAPI (*.json, *.yaml, *.yml)", "json", "yaml", "yml");
+            case K6:
+                return new FileNameExtensionFilter("k6 scripts (*.js, *.mjs, *.ts)", "js", "mjs", "ts");
             default:
-                return new FileNameExtensionFilter("HAR, Postman, OpenAPI (*.har, *.json, *.yaml, *.yml)",
-                        "har", "json", "yaml", "yml");
+                return new FileNameExtensionFilter("All supported (*.har, *.json, *.yaml, *.yml, *.js, *.mjs, *.ts)",
+                        "har", "json", "yaml", "yml", "js", "mjs", "ts");
         }
     }
 
@@ -371,6 +394,7 @@ public final class ImportDialog extends JDialog {
         }
         lastDir = fc.getCurrentDirectory();
         List<String> problems = new ArrayList<>();
+        List<String> notes = new ArrayList<>();
         setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         try {
             for (File f : fc.getSelectedFiles()) {
@@ -379,8 +403,10 @@ public final class ImportDialog extends JDialog {
                     continue;
                 }
                 try {
-                    loaded.put(f, Importer.load(f, selectedType(), currentEnv()));
+                    ImportModel m = Importer.load(f, selectedType(), currentEnv());
+                    loaded.put(f, m);
                     fileModel.addElement(f);
+                    addNotes(notes, f, m);
                 } catch (Exception ex) {
                     problems.add(f.getName() + ": " + ex.getMessage());
                 }
@@ -390,6 +416,42 @@ public final class ImportDialog extends JDialog {
         }
         refreshViews();
         report("Some files were not added", problems);
+        showNotes(notes);
+    }
+
+    private static void addNotes(List<String> notes, File f, ImportModel m) {
+        int withWarnings = m.requestsWithWarnings();
+        if (m.warnings.isEmpty() && withWarnings == 0) {
+            return;
+        }
+        notes.add(f.getName() + " (" + m.type.shortName() + "): " + m.requests().size() + " request(s) found, "
+                + withWarnings + " with warnings.");
+        for (String w : m.warnings) {
+            notes.add("   - " + w);
+        }
+        if (withWarnings > 0) {
+            notes.add("   - Point at a request in the table to read its warnings.");
+        }
+    }
+
+    private void showNotes(List<String> notes) {
+        if (notes.isEmpty()) {
+            return;
+        }
+        List<String> shown = notes.size() > 40 ? new ArrayList<>(notes.subList(0, 40)) : notes;
+        if (shown != notes) {
+            shown.add("... and " + (notes.size() - 40) + " more line(s).");
+        }
+        javax.swing.JTextArea area = new javax.swing.JTextArea(String.join("\n", shown), Math.min(16, shown.size() + 1), 80);
+        area.setEditable(false);
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        JOptionPane.showMessageDialog(this, new JScrollPane(area), "Import notes (nothing was dropped silently)",
+                JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private static String esc(String s) {
+        return s == null ? "" : s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     private void removeSelected() {
@@ -415,12 +477,15 @@ public final class ImportDialog extends JDialog {
         fileModel.clear();
         loaded.clear();
         List<String> problems = new ArrayList<>();
+        List<String> notes = new ArrayList<>();
         setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         try {
             for (File f : files) {
                 try {
-                    loaded.put(f, Importer.load(f, selectedType(), currentEnv()));
+                    ImportModel m = Importer.load(f, selectedType(), currentEnv());
+                    loaded.put(f, m);
                     fileModel.addElement(f);
+                    addNotes(notes, f, m);
                 } catch (Exception ex) {
                     problems.add(f.getName() + " removed: " + ex.getMessage());
                 }
@@ -430,6 +495,7 @@ public final class ImportDialog extends JDialog {
         }
         refreshViews();
         report("Some files do not fit the selected File type", problems);
+        showNotes(notes);
     }
 
     private File currentEnv() {
@@ -494,7 +560,14 @@ public final class ImportDialog extends JDialog {
         Set<Importer.Type> active = activeTypes();
         envRow.setVisible(active.contains(Importer.Type.POSTMAN)
                 || (active.isEmpty() && selectedType() == Importer.Type.AUTO));
-        status.setText(fileModel.size() + " file(s), " + rows.size() + " requests, " + hosts.size() + " host(s) found");
+        int warned = 0;
+        for (ImportModel.Node n : rows) {
+            if (!n.req.warnings.isEmpty()) {
+                warned++;
+            }
+        }
+        status.setText(fileModel.size() + " file(s), " + rows.size() + " requests, " + hosts.size() + " host(s) found"
+                + (warned > 0 ? ", " + warned + " with warnings" : ""));
         refreshOptions(active);
     }
 

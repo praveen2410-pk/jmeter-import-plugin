@@ -95,7 +95,7 @@ public final class Cli {
     }
 
     private static void usage() {
-        System.out.println("Usage: Cli <file>... [-o out.jmx] [--env env.json] [--type postman|har|openapi]\n"
+        System.out.println("Usage: Cli <file>... [-o out.jmx] [--env env.json] [--type postman|har|openapi|k6]\n"
                 + "  [--threads N] [--ramp-up S] [--loops N] [--base-url URL] [--exclude-host H]\n"
                 + "  [--timers] [--cookies] [--defaults] [--assertions] [--skip-static] [--no-pages]\n"
                 + "  [--host-var] [--csv] [--scripts] [--no-graphql]");

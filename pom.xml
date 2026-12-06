@@ -6,7 +6,7 @@
 
   <groupId>com.localtools</groupId>
   <artifactId>jmeter-import-plugin</artifactId>
-  <version>1.1.0</version>
+  <version>1.1.1</version>
   <packaging>jar</packaging>
 
   <name>JMeter Postman, HAR and OpenAPI Importer</name>
