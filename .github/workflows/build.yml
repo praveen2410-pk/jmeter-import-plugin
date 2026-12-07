@@ -20,16 +20,20 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-          server-id: github
       - name: Build and test (PR)
         if: github.event_name != 'push'
         run: mvn -B clean package
-      - name: Build, test, and publish package
+      - name: Configure Maven for GitHub Packages
         if: github.event_name == 'push'
-        run: mvn -B clean deploy -Daether.connector.http.preemptiveAuth=true
+        run: |
+          mkdir -p ~/.m2
+          printf '<settings><servers><server><id>github</id><username>%s</username><password>%s</password></server></servers></settings>\n' "$MAVEN_USERNAME" "$MAVEN_PASSWORD" > ~/.m2/settings.xml
         env:
           MAVEN_USERNAME: ${{ github.actor }}
           MAVEN_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build, test, and publish package
+        if: github.event_name == 'push'
+        run: mvn -B -s ~/.m2/settings.xml clean deploy
       - name: Upload jar
         uses: actions/upload-artifact@v4
         with:
