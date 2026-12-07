@@ -25,7 +25,9 @@ public final class Importer {
         POSTMAN("Postman collection"),
         HAR("HAR file"),
         OPENAPI("Swagger / OpenAPI"),
-        K6("k6 script");
+        K6("k6 script"),
+        LOCUST("Locust script"),
+        GATLING("Gatling simulation");
 
         private final String label;
 
@@ -44,6 +46,8 @@ public final class Importer {
                 case OPENAPI: return "OpenAPI";
                 case HAR: return "HAR";
                 case K6: return "k6";
+                case LOCUST: return "Locust";
+                case GATLING: return "Gatling";
                 default: return "Auto";
             }
         }
@@ -100,7 +104,16 @@ public final class Importer {
         }
         ImportModel m;
         try {
-            m = K6Converter.convert(text, file.getName());
+            switch (actual) {
+                case LOCUST:
+                    m = LocustConverter.convert(text, file.getName());
+                    break;
+                case GATLING:
+                    m = GatlingConverter.convert(text, file.getName());
+                    break;
+                default:
+                    m = K6Converter.convert(text, file.getName());
+            }
         } catch (RuntimeException | StackOverflowError e) {
             throw new IOException("Cannot convert " + file.getName() + ": " + e, e);
         }

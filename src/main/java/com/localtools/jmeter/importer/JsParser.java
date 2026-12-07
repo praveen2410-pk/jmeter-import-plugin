@@ -563,6 +563,7 @@ final class JsParser {
     private final boolean ts;
     private int p;
     private boolean noIn;
+    private List<String> errs = new ArrayList<>();
 
     private JsParser(String src, boolean ts) {
         this.src = src;
@@ -574,6 +575,7 @@ final class JsParser {
     static Program parse(String source, boolean typescript) {
         JsParser ps = new JsParser(source, typescript);
         Program prog = new Program();
+        ps.errs = prog.errors;
         while (ps.peek().type != T.EOF) {
             int before = ps.p;
             try {
@@ -683,6 +685,7 @@ final class JsParser {
                     out.add(s);
                 }
             } catch (ParseError e) {
+                errs.add("line " + toks.get(Math.min(before, toks.size() - 1)).line + ": " + e.getMessage());
                 recover(before);
             }
         }
@@ -1329,6 +1332,7 @@ final class JsParser {
                         cur.add(st);
                     }
                 } catch (ParseError e) {
+                    errs.add("line " + toks.get(Math.min(before, toks.size() - 1)).line + ": " + e.getMessage());
                     recover(before);
                 }
             }

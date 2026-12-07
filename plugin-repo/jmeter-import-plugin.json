@@ -1,13 +1,19 @@
 [
   {
     "id": "jmeter-postman-har-import",
-    "name": "Postman, HAR & OpenAPI Importer",
-    "description": "Import Postman collections, HAR files and Swagger/OpenAPI specs into JMeter as test plans from the Tools menu. Works fully offline.",
+    "name": "Script Importer (Postman, HAR, OpenAPI, k6, Locust, Gatling)",
+    "description": "Import Postman collections, HAR files, Swagger/OpenAPI specs and k6, Locust and Gatling (Java) scripts into JMeter as test plans from the Tools menu. Scripts are parsed, never executed. Works fully offline.",
     "screenshotUrl": "",
     "helpUrl": "https://github.com/praveen2410-pk/jmeter-import-plugin",
     "vendor": "praveen2410-pk",
     "markerClass": "com.localtools.jmeter.importer.ImportCommand",
     "versions": {
+      "1.1.1": {
+        "changes": "New: k6 (.js/.mjs/.ts), Locust (.py) and Gatling Java DSL (.java) import with content-based file detection, per-request conversion warnings (Warnings column, tooltip, import notes, sampler comments), Python-style JSON bodies for Locust, Gatling #{var} and session expressions mapped to ${var}. Menu entry renamed to Import Script / Collection. Existing Postman, HAR and OpenAPI import unchanged.",
+        "downloadUrl": "https://github.com/praveen2410-pk/jmeter-import-plugin/releases/download/v1.1.1/jmeter-import-plugin-1.1.1.jar",
+        "libs": {},
+        "depends": []
+      },
       "1.1.0": {
         "changes": "Import dialog with request preview and host filter; HAR timers, cookies, assertions and pages; Postman environments, OAuth2 and test status assertions; Swagger/OpenAPI 2.0/3.x JSON and YAML; base URL override, ${host} variables, CSV variables, multi-file import and a command-line converter. Single auto-detect menu entry, options shown per loaded file type, per-file remove, Postman scripts as JSR223 processors and GraphQL sampler support.",
         "downloadUrl": "https://github.com/praveen2410-pk/jmeter-import-plugin/releases/download/v1.1.0/jmeter-import-plugin-1.1.0.jar",
