@@ -21,14 +21,15 @@ jobs:
           java-version: '17'
           cache: maven
           server-id: github
-          server-username: ${{ github.actor }}
-          server-password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and test (PR)
         if: github.event_name != 'push'
         run: mvn -B clean package
       - name: Build, test, and publish package
         if: github.event_name == 'push'
         run: mvn -B clean deploy
+        env:
+          MAVEN_USERNAME: ${{ github.actor }}
+          MAVEN_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
       - name: Upload jar
         uses: actions/upload-artifact@v4
         with:
