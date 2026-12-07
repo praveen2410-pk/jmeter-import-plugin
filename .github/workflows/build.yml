@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  packages: write
 
 jobs:
   build:
@@ -19,6 +20,9 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+          server-id: github
+          server-username: ${{ github.actor }}
+          server-password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and test
         run: mvn -B clean package
       - name: Upload jar
@@ -26,6 +30,9 @@ jobs:
         with:
           name: jmeter-import-plugin
           path: target/jmeter-import-plugin-*.jar
+      - name: Publish to GitHub Packages
+        if: github.event_name == 'push'
+        run: mvn -B deploy -DskipTests
       - name: Attach jar to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
