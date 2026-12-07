@@ -19,7 +19,7 @@ final class SourceDetector {
     /** Largest source file that is read (protects against huge or hostile files). */
     static final long MAX_BYTES = 20L * 1024 * 1024;
 
-    private static final Set<String> SCRIPT_EXT = new HashSet<>(Arrays.asList("js", "mjs", "ts"));
+    private static final Set<String> SCRIPT_EXT = new HashSet<>(Arrays.asList("js", "mjs", "ts", "py", "java"));
 
     private static final Pattern K6_IMPORT = Pattern.compile(
             "(?:from\\s*|require\\s*\\(\\s*|import\\s+)['\"]k6(?:/[\\w.-]+)*['\"]");
@@ -27,6 +27,12 @@ final class SourceDetector {
             "\\bhttp\\s*\\.\\s*(?:get|post|put|patch|del|head|options|request|batch|asyncRequest)\\s*\\(");
     private static final Pattern K6_HINT = Pattern.compile(
             "export\\s+default\\s+(?:async\\s+)?function|export\\s+(?:const|let|var)\\s+options\\b|\\b__ENV\\b|\\b__VU\\b");
+
+    private static final Pattern LOCUST_IMPORT = Pattern.compile(
+            "(?m)^\\s*(?:from\\s+locust(?:\\.\\w+)*\\s+import|import\\s+locust)\\b");
+    private static final Pattern LOCUST_CLIENT = Pattern.compile("\\bself\\.client\\.(?:get|post|put|patch|delete|head|options|request)\\s*\\(");
+    private static final Pattern GATLING_IMPORT = Pattern.compile("import\\s+(?:static\\s+)?io\\.gatling\\.");
+    private static final Pattern GATLING_CALL = Pattern.compile("\\bhttp\\s*\\(\\s*\"[^\"]*\"\\s*\\)\\s*\\.\\s*(?:get|post|put|patch|delete|head|options|httpRequest)\\s*\\(");
 
     private SourceDetector() {
     }
@@ -70,6 +76,16 @@ final class SourceDetector {
                 return Importer.Type.K6;
             }
         }
+        if (ext.equals("py")) {
+            if (LOCUST_IMPORT.matcher(text).find() || LOCUST_CLIENT.matcher(text).find()) {
+                return Importer.Type.LOCUST;
+            }
+        }
+        if (ext.equals("java")) {
+            if (GATLING_IMPORT.matcher(text).find() || GATLING_CALL.matcher(text).find()) {
+                return Importer.Type.GATLING;
+            }
+        }
         return null;
     }
 
@@ -79,6 +95,12 @@ final class SourceDetector {
         if (ext.equals("js") || ext.equals("mjs") || ext.equals("ts")) {
             return fileName + " is not recognised as a supported script: no k6 import (k6/http) and no http.get / http.post"
                     + " call with a k6 entry point was found.";
+        }
+        if (ext.equals("py")) {
+            return fileName + " is not recognised as a Locust file: no 'from locust import ...' and no self.client.get / post call found.";
+        }
+        if (ext.equals("java")) {
+            return fileName + " is not recognised as a Gatling simulation: no io.gatling import and no http(\"name\").get(...) request found.";
         }
         return fileName + ": this file type is not supported.";
     }

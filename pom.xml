@@ -9,8 +9,8 @@
   <version>1.1.1</version>
   <packaging>jar</packaging>
 
-  <name>JMeter Postman, HAR and OpenAPI Importer</name>
-  <description>Tools menu actions to import Postman collections, HAR files and Swagger/OpenAPI specs into JMeter as JMX, offline.</description>
+  <name>JMeter Script Importer (Postman, HAR, OpenAPI, k6, Locust, Gatling)</name>
+  <description>Tools menu action to import Postman collections, HAR files, Swagger/OpenAPI specs and k6, Locust and Gatling (Java) scripts into JMeter as JMX, offline.</description>
   <url>https://github.com/praveen2410-pk/jmeter-import-plugin</url>
   <licenses>
     <license>

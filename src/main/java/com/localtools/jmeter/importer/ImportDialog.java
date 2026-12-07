@@ -196,7 +196,7 @@ public final class ImportDialog extends JDialog {
         });
 
         groups.add(new Group(EnumSet.noneOf(Importer.Type.class), cookies, defaults, assertions, hostVar));
-        groups.add(new Group(EnumSet.of(Importer.Type.HAR, Importer.Type.K6), timers, skipStatic, pages));
+        groups.add(new Group(EnumSet.of(Importer.Type.HAR, Importer.Type.K6, Importer.Type.LOCUST, Importer.Type.GATLING), timers, skipStatic, pages));
         groups.add(new Group(EnumSet.of(Importer.Type.POSTMAN), scripts, scriptsPre, scriptsTest));
         groups.add(new Group(EnumSet.of(Importer.Type.HAR, Importer.Type.POSTMAN), graphql));
         groups.add(new Group(EnumSet.of(Importer.Type.POSTMAN, Importer.Type.OPENAPI), csv));
@@ -379,9 +379,13 @@ public final class ImportDialog extends JDialog {
                 return new FileNameExtensionFilter("Swagger / OpenAPI (*.json, *.yaml, *.yml)", "json", "yaml", "yml");
             case K6:
                 return new FileNameExtensionFilter("k6 scripts (*.js, *.mjs, *.ts)", "js", "mjs", "ts");
+            case LOCUST:
+                return new FileNameExtensionFilter("Locust files (*.py)", "py");
+            case GATLING:
+                return new FileNameExtensionFilter("Gatling simulations (*.java)", "java");
             default:
-                return new FileNameExtensionFilter("All supported (*.har, *.json, *.yaml, *.yml, *.js, *.mjs, *.ts)",
-                        "har", "json", "yaml", "yml", "js", "mjs", "ts");
+                return new FileNameExtensionFilter("All supported (*.har, *.json, *.yaml, *.yml, *.js, *.mjs, *.ts, *.py, *.java)",
+                        "har", "json", "yaml", "yml", "js", "mjs", "ts", "py", "java");
         }
     }
 

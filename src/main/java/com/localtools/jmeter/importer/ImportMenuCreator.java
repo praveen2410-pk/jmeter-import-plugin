@@ -16,7 +16,7 @@ public class ImportMenuCreator implements MenuCreator {
             return new JMenuItem[0];
         }
         return new JMenuItem[] {
-            item("Import Script / Collection (HAR, Postman, OpenAPI, k6)...", ImportCommand.IMPORT_ANY)
+            item("Import Script / Collection (HAR, Postman, OpenAPI, k6, Locust, Gatling)...", ImportCommand.IMPORT_ANY)
         };
     }
 
