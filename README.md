@@ -68,7 +68,7 @@ Scripts are **parsed, never executed**. Constants, template literals, `JSON.stri
 Example:
 
 ```javascript
-http.post('https://api.example.com/v1/users',
+http.post('[https://api.example.com/v1/users](https://api.example.com/v1/users)',
   JSON.stringify({ name: 'John', age: 30 }),
   { headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer abc123' } });
 ```
@@ -136,7 +136,7 @@ Samples: [`docs/samples/gatling`](docs/samples/gatling).
 Add this line to `<JMETER_HOME>/bin/user.properties`, then restart JMeter:
 
 ```properties
-jpgc.repo.address=https://raw.githubusercontent.com/praveen2410-pk/jmeter-import-plugin/main/plugin-repo/jmeter-import-plugin.json
+jpgc.repo.address=[https://raw.githubusercontent.com/praveen2410-pk/jmeter-import-plugin/main/plugin-repo/jmeter-import-plugin.json](https://raw.githubusercontent.com/praveen2410-pk/jmeter-import-plugin/main/plugin-repo/jmeter-import-plugin.json)
 ```
 
 Open **Options > Plugins Manager > Available Plugins**, search for *Script Importer* and install.
@@ -154,6 +154,12 @@ Open **Options > Plugins Manager > Available Plugins**, search for *Script Impor
 The `.jmx` is saved next to the first source file. With **CSV variables** on, `<name>_variables.csv` is saved beside it too.
 
 Sample inputs and generated plans are in [`docs/samples`](docs/samples).
+
+![Import Options](docs/samples/sc2.png)
+
+![Import Dialog](docs/samples/sc1.png)
+
+![Generated JMX Plan](docs/samples/sc3.png)
 
 ### What gets converted
 
@@ -206,7 +212,7 @@ Options: `--type postman|har|openapi|k6|locust|gatling`, `--base-url`, `--exclud
 Requires JDK 8+ and Maven 3.6+.
 
 ```bash
-git clone https://github.com/praveen2410-pk/jmeter-import-plugin.git
+git clone [https://github.com/praveen2410-pk/jmeter-import-plugin.git](https://github.com/praveen2410-pk/jmeter-import-plugin.git)
 cd jmeter-import-plugin
 mvn clean package
 ```
@@ -257,24 +263,23 @@ All converters fill the same neutral model (`ImportModel` / `Req`); there is a s
 
 Not part of 1.1.1 and **not supported yet**: Gatling Scala and Kotlin, LoadRunner / VuGen, NeoLoad, ZIP archives with several scripts, and an extended conversion report. They are planned for later releases.
 
+| Phase | Planned support | Status |
+|---|---|---|
+| **Phase 1** | Universal format auto-detection and **k6** (`.js`, `.mjs`, `.ts`) | Released in 1.1.1 |
+| **Phase 2** | **Locust** (`.py`) and **Gatling** (Java) | Released in 1.1.1 |
+| **Phase 3** | **Gatling** (Scala / Kotlin) and **LoadRunner / VuGen** (`.c`, `.usr`) | Planned |
+| **Phase 4** | **NeoLoad** (`.nlp` / XML / JSON projects) and safe **ZIP** archive import | Planned |
+| **Phase 5** | Conversion summary & warning report in the preview dialog (for dynamic URLs and unsupported custom code) | Planned |
+
 ## Releasing a new version
 
 1. Update `<version>` in `pom.xml`, add the version to `plugin-repo/jmeter-import-plugin.json`, and update `CHANGELOG.md` and `RELEASE_NOTES.md`.
 2. Commit, then tag: `git tag v1.1.1 && git push origin v1.1.1` (use the new version number for later releases).
 3. GitHub Actions builds and tests the jar and attaches it to the GitHub Release with `RELEASE_NOTES.md` as the description.
 
-The version in the descriptor must match the jar's real version, otherwise Plugins Manager shows an empty details page.
+## Acknowledgements
 
-## Publishing to the official JMeter Plugins catalogue
-
-The catalogue (jmeter-plugins.org) is generated from JSON descriptors in the [jmeter-plugins](https://github.com/undera/jmeter-plugins) repository.
-
-1. Make sure a public GitHub Release holds the jar (stable `downloadUrl`).
-2. Fork the jmeter-plugins repository and add your descriptor from `plugin-repo/jmeter-import-plugin.json` under `site/dat/repo/`.
-3. Open a pull request and follow the maintainers' feedback.
-4. Add a screenshot URL (`screenshotUrl`) so the plugin shows an image like other plugins.
-
-See https://jmeter-plugins.org/wiki/ for the current contribution rules.
+Parts of this plugin (import dialog, Postman script conversion, GraphQL detection) were developed with assistance from [Claude](https://claude.ai) by Anthropic.
 
 ## License
 
