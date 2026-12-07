@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.1 - 2026-12-06
+## V1.1.1
 
 Adds k6, Locust and Gatling (Java DSL) script import on top of the existing Postman, HAR and OpenAPI import.
 This release combines the two delivery phases of the "universal importer" upgrade:
@@ -78,7 +78,7 @@ Existing Postman, HAR and OpenAPI behaviour is unchanged and all of its tests st
 - ZIP archives containing several scripts, LoadRunner and NeoLoad are **not** supported yet.
 - Not verified here: the generated plans were checked as valid XML and field by field, but the release JAR has to be built with `mvn clean package` and a generated plan opened and run in JMeter 5.6.x on your machine.
 
-## 1.1.0
+## v1.1.0
 
 - Tools menu has one entry: **Import Postman / HAR / OpenAPI...** (the separate Postman and HAR entries are gone; the file type is auto-detected)
 - Options tab is built from the files actually loaded: HAR, Postman and OpenAPI specific options only appear when a file of that type is loaded; mixed files show every relevant group
@@ -97,6 +97,6 @@ Existing Postman, HAR and OpenAPI behaviour is unchanged and all of its tests st
 - Command-line converter (`Cli`) for CI pipelines
 - Unit tests and sample files
 
-## 1.0.0
+## V1.0.0
 
 - Postman Collection v2.0 / v2.1 and HAR import from the Tools menu
