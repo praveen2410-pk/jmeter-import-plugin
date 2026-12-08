@@ -1,5 +1,10 @@
 # JMeter Script Importer (Postman, HAR, OpenAPI, k6, Locust, Gatling)
 
+[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](CHANGELOG.md)
+[![JMeter](https://img.shields.io/badge/Apache%20JMeter-5.6.3-orange.svg)](https://jmeter.apache.org/)
+[![Java](https://img.shields.io/badge/Java-17%2B-red.svg)](https://adoptium.net/)
+[![License](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
+
 > Import **Postman collections**, **HAR files**, **Swagger / OpenAPI specs** and **k6, Locust and Gatling (Java) scripts** into Apache JMeter as ready-to-run test plans (`.jmx`) from the **Tools** menu. Fully offline: no website, no internet, no remote desktop. Imported scripts are **parsed, never executed**.
 
 | | |
