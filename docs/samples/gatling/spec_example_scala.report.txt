@@ -1,0 +1,28 @@
+CONVERSION REPORT
+=================
+
+Detected source tool(s): Gatling
+Source files:            1
+  - spec_example.scala [Gatling]: 1 request(s)
+
+Total HTTP requests found:        1
+Selected for import:              1
+Extracted without warnings:       1
+Converted with warnings:          0
+Unsupported / unconverted items:  1  (import-level)
+Other import-level notes:         0
+
+Hosts (1)
+  api.example.com
+
+HTTP methods
+  POST: 1
+
+Warnings by kind
+  Unsupported custom code and operations (1)
+    - [spec_example.scala] The load profile of setUp(...) (injectOpen / injectClosed, assertions, throttling) is not converted - set threads, ramp-up and loops in the import dialog or the Thread Group.
+
+Endpoints
+  POST https://api.example.com/v1/users
+      headers: Content-Type, Authorization
+      payload: {"name":"John","age":30}

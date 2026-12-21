@@ -1,0 +1,14 @@
+{
+  "name": "shop-json",
+  "servers": [{"name": "api", "host": "api.shop.io", "scheme": "https"}],
+  "userPaths": [
+    {
+      "name": "orders",
+      "actions": [
+        {"request": {"server": "api", "url": "/orders", "method": "PUT", "body": "{}",
+                     "headers": [{"name": "Content-Type", "value": "application/json"}]}},
+        {"request": {"server": "api", "path": "/orders/7", "method": "DELETE"}}
+      ]
+    }
+  ]
+}

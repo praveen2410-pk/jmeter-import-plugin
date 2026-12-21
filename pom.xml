@@ -6,11 +6,11 @@
 
   <groupId>com.localtools</groupId>
   <artifactId>jmeter-import-plugin</artifactId>
-  <version>1.1.1</version>
+  <version>1.2.0</version>
   <packaging>jar</packaging>
 
-  <name>JMeter Script Importer (Postman, HAR, OpenAPI, k6, Locust, Gatling)</name>
-  <description>Tools menu action to import Postman collections, HAR files, Swagger/OpenAPI specs and k6, Locust and Gatling (Java) scripts into JMeter as JMX, offline.</description>
+  <name>JMeter Script Importer (Postman, HAR, OpenAPI, k6, Locust, Gatling, LoadRunner, NeoLoad)</name>
+  <description>Tools menu action to import Postman collections, HAR files, Swagger/OpenAPI specs and k6, Locust, Gatling, LoadRunner and NeoLoad scripts / projects (also inside ZIP archives) into JMeter as JMX, offline.</description>
   <url>https://github.com/praveen2410-pk/jmeter-import-plugin</url>
   <licenses>
     <license>

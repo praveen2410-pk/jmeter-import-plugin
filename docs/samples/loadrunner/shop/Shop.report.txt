@@ -1,0 +1,54 @@
+CONVERSION REPORT
+=================
+
+Detected source tool(s): LoadRunner
+Source files:            1
+  - Shop.usr [LoadRunner]: 8 request(s), 3 with warnings
+
+Total HTTP requests found:        8
+Selected for import:              8
+Extracted without warnings:       5
+Converted with warnings:          3
+Unsupported / unconverted items:  2  (import-level)
+Other import-level notes:         0
+
+Hosts (2)
+  www.shop.io
+  cdn.shop.io
+
+HTTP methods
+  POST: 2
+  GET: 4
+  PUT: 1
+  HEAD: 1
+
+Warnings by kind
+  Correlation / values that need an extractor (2)
+    - [create order] Correlation web_reg_save_param_json for ${orderId} (line 36) was not converted: add a JSON Extractor that produces ${orderId}.
+    - [Shop.usr] Parameters used in the script but not defined in it: ${username}, ${userId}. They come from the LoadRunner parameter list (.prm) or from correlation - define them with a CSV Data Set Config or User Defined Variables.
+  Unsupported custom code and operations (1)
+    - [Shop.usr] web_link("Next") on line 34 follows a link or form found in the previous response and has no URL - it was not converted. Re-record it as web_url / web_submit_data or add the request manually.
+  Other notes (2)
+    - [Home [resource 1]] Embedded resource of web_url("Home") (EXTRARES) - the original script fetches these in parallel.
+    - [Extra] Request is inside `if (atoi(lr_eval_string("{count}")) > 1)` (imported as written, the condition is not evaluated).
+
+Endpoints
+  POST https://www.shop.io/api/login
+      headers: Accept, Referer, Cookie, Authorization
+      payload: user=${username}&password=p@ss word
+  GET https://www.shop.io/
+      headers: Accept, Cookie, Authorization
+  GET https://cdn.shop.io/app.js   [1 warning(s)]
+      headers: Accept
+  PUT https://www.shop.io/api/profile/${userId}?v=2&lang=en
+      headers: Accept, X-Trace, Cookie, Authorization, Content-Type
+      payload: {"name":"Jane","token":"${token}"}
+  GET https://www.shop.io/extra   [1 warning(s)]
+      headers: Accept, Cookie, Authorization
+  POST https://www.shop.io/api/orders   [1 warning(s)]
+      headers: Accept, Cookie, Authorization
+      payload: {"id":1}
+  HEAD https://www.shop.io/ping
+      headers: Accept, Cookie, Authorization, X-A
+  GET https://www.shop.io/logout
+      headers: Accept, Cookie, Authorization

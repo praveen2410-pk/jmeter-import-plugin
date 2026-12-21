@@ -1,0 +1,59 @@
+CONVERSION REPORT
+=================
+
+Detected source tool(s): Gatling
+Source files:            1
+  - full_featured.scala [Gatling]: 10 request(s), 2 with warnings
+
+Total HTTP requests found:        10
+Selected for import:              10
+Extracted without warnings:       8
+Converted with warnings:          2
+Unsupported / unconverted items:  3  (import-level)
+Other import-level notes:         0
+
+Hosts (2)
+  www.shop.io
+  api.shop.io
+
+HTTP methods
+  GET: 4
+  POST: 2
+  PUT: 1
+  DELETE: 1
+  HEAD: 2
+
+Warnings by kind
+  Correlation / values that need an extractor (1)
+    - [Detail] Correlation `jsonPath("$.id").saveAs("id")` was not converted: add an extractor that produces ${id}.
+  Unsupported custom code and operations (3)
+    - [full_featured.scala] The load profile of setUp(...) (injectOpen / injectClosed, assertions, throttling) is not converted - set threads, ramp-up and loops in the import dialog or the Thread Group.
+    - [full_featured.scala] Feeder `users` (line 49) was not converted: add a CSV Data Set Config whose variable names match the feeder columns - the requests keep their ${...} references.
+    - [full_featured.scala] Custom code `exec({ session => session.set("x", 1) })` on line 43 was not converted (session logic).
+  Other notes (1)
+    - [Admin] Request is inside a conditional doIf(...) (all branches are imported).
+
+Endpoints
+  GET https://www.shop.io/
+      headers: Accept, User-Agent, Authorization
+  GET https://www.shop.io/items?page=1&q=red%20shoes
+      headers: Accept, User-Agent, Authorization
+  GET https://www.shop.io/items/${itemId}   [1 warning(s)]
+      headers: Accept, User-Agent, Authorization
+  POST https://api.shop.io/orders
+      headers: Accept, User-Agent, Authorization, Content-Type, X-Trace
+      payload: { "user": "${username}", "items": [1, 2] }
+  PUT https://www.shop.io/orders/${orderId}
+      headers: User-Agent, Authorization, Content-Type, Accept
+      payload: {"state":"paid"}
+  POST https://www.shop.io/login
+      headers: Accept, User-Agent, Authorization
+      payload: user=bob&pw=x y
+  DELETE https://www.shop.io/orders/1
+      headers: Accept, User-Agent, Authorization
+  HEAD https://www.shop.io/ping
+      headers: Accept, User-Agent, Authorization
+  HEAD https://www.shop.io/ping
+      headers: Accept, User-Agent, Authorization
+  GET https://www.shop.io/admin   [1 warning(s)]
+      headers: Accept, User-Agent, Authorization

@@ -1,0 +1,8 @@
+[General]
+Type=Multi
+AdditionalTypes=
+ActiveProtocols=Web
+[Actions]
+vuser_init=vuser_init.c
+Action=Action.c
+vuser_end=vuser_end.c

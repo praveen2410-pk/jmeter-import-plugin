@@ -30,6 +30,7 @@ public final class Cli {
         Importer.Type type = Importer.Type.AUTO;
         ImportOptions o = new ImportOptions();
         Set<String> excluded = new HashSet<>();
+        String reportTarget = null;
 
         for (int i = 0; i < args.length; i++) {
             String a = args[i];
@@ -53,6 +54,7 @@ public final class Cli {
                 case "--csv": o.csvVariables = true; break;
                 case "--scripts": o.scripts = true; break;
                 case "--no-graphql": o.graphqlSampler = false; break;
+                case "--report": reportTarget = args[++i]; break;
                 default: inputs.add(new File(a));
             }
         }
@@ -92,12 +94,23 @@ public final class Cli {
             SaveService.saveTree(tree, os);
         }
         System.out.println("Written " + out.getAbsolutePath());
+        ConversionReport report = ConversionReport.build(models);
+        System.out.println(report.oneLine());
+        if (reportTarget != null) {
+            if (reportTarget.equals("-")) {
+                System.out.println();
+                System.out.println(report.toText());
+            } else {
+                java.nio.file.Files.write(new File(reportTarget).toPath(), report.toText().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                System.out.println("Report written to " + new File(reportTarget).getAbsolutePath());
+            }
+        }
     }
 
     private static void usage() {
-        System.out.println("Usage: Cli <file>... [-o out.jmx] [--env env.json] [--type postman|har|openapi|k6|locust|gatling]\n"
+        System.out.println("Usage: Cli <file>... [-o out.jmx] [--env env.json] [--type postman|har|openapi|k6|locust|gatling|loadrunner|neoload]\n"
                 + "  [--threads N] [--ramp-up S] [--loops N] [--base-url URL] [--exclude-host H]\n"
                 + "  [--timers] [--cookies] [--defaults] [--assertions] [--skip-static] [--no-pages]\n"
-                + "  [--host-var] [--csv] [--scripts] [--no-graphql]");
+                + "  [--host-var] [--csv] [--scripts] [--no-graphql] [--report <file|->]");
     }
 }

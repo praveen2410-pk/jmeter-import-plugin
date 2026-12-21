@@ -37,6 +37,8 @@ public final class Req {
     /** Things that could not be converted exactly (dynamic values, unsupported options ...). Shown in the preview. */
     public final List<String> warnings = new ArrayList<>();
     public int sourceLine;              // line in the imported script, 0 = unknown
+    /** Correlation: {variable, regular expression with one group, default value}. Becomes a Regular Expression Extractor. */
+    public final List<String[]> regexExtractors = new ArrayList<>();
 
     public void warn(String message) {
         if (message != null && !warnings.contains(message)) {

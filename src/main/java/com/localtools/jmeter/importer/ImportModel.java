@@ -46,6 +46,15 @@ public final class ImportModel {
     public String planName = "Imported Plan";
     public String source = "";
     public Importer.Type type = Importer.Type.POSTMAN;
+    /** For archives: every source type found inside. Empty for single-file imports (then only {@link #type} counts). */
+    public final java.util.Set<Importer.Type> containedTypes = new java.util.LinkedHashSet<>();
+
+    public java.util.Set<Importer.Type> types() {
+        if (!containedTypes.isEmpty()) {
+            return containedTypes;
+        }
+        return java.util.Collections.singleton(type);
+    }
     public String rootPreScript;          // collection level Postman scripts
     public String rootTestScript;
     public final Map<String, String> variables = new LinkedHashMap<>();

@@ -1,0 +1,30 @@
+# Synthetic example in the style of NeoLoad "as code" YAML - not an export of a real project.
+name: shop
+servers:
+- name: shop
+  host: www.shop.io
+  scheme: https
+  port: 443
+variables:
+- constant:
+    name: userId
+    value: "42"
+user_paths:
+- name: browse
+  actions:
+    steps:
+    - transaction:
+        name: home
+        steps:
+        - request:
+            server: shop
+            url: /
+            method: GET
+        - delay: 2s
+        - request:
+            server: shop
+            url: /api/items?page=1
+            method: POST
+            headers:
+            - Content-Type: application/json
+            body: '{"a": "${userId}"}'

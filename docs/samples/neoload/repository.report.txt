@@ -1,0 +1,37 @@
+CONVERSION REPORT
+=================
+
+Detected source tool(s): NeoLoad
+Source files:            1
+  - repository.xml [NeoLoad]: 3 request(s)
+
+Total HTTP requests found:        3
+Selected for import:              3
+Extracted without warnings:       3
+Converted with warnings:          0
+Unsupported / unconverted items:  1  (import-level)
+Other import-level notes:         1
+
+Hosts (2)
+  www.shop.io
+  api.shop.io
+
+HTTP methods
+  GET: 1
+  POST: 2
+
+Warnings by kind
+  Unrecognised or skipped resources (1)
+    - [repository.xml] 1 project element(s) that look like actions were not recognised as HTTP requests and were not converted (custom-action 'Run script').
+  Other notes (1)
+    - [repository.xml] NeoLoad project files are proprietary: requests were found by matching common names (url / path, method, headers, parameters, server) and have not been verified against a NeoLoad schema - review every request.
+
+Endpoints
+  GET https://www.shop.io/login?lang=en
+      headers: Accept
+  POST https://www.shop.io/api/login
+      headers: Content-Type, Authorization
+      payload: user=${userName}&password=secret
+  POST https://api.shop.io:8443/orders
+      headers: Content-Type
+      payload: {"item":1}

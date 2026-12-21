@@ -1,16 +1,16 @@
-# JMeter Script Importer (Postman, HAR, OpenAPI, k6, Locust, Gatling)
+# JMeter Script Importer (Postman, HAR, OpenAPI, k6, Locust, Gatling, LoadRunner, NeoLoad)
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](CHANGELOG.md)
 [![JMeter](https://img.shields.io/badge/Apache%20JMeter-5.6.3-orange.svg)](https://jmeter.apache.org/)
-[![Java](https://img.shields.io/badge/Java-17%2B-red.svg)](https://adoptium.net/)
+[![Java](https://img.shields.io/badge/Java-8%2B-red.svg)](https://adoptium.net/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
 
-> Import **Postman collections**, **HAR files**, **Swagger / OpenAPI specs** and **k6, Locust and Gatling (Java) scripts** into Apache JMeter as ready-to-run test plans (`.jmx`) from the **Tools** menu. Fully offline: no website, no internet, no remote desktop. Imported scripts are **parsed, never executed**.
+> Import **Postman collections**, **HAR files**, **Swagger / OpenAPI specs** and scripts or projects from **k6, Locust, Gatling, LoadRunner and NeoLoad** - single files or **ZIP archives** - into Apache JMeter as ready-to-run test plans (`.jmx`) from the **Tools** menu. Fully offline: no website, no internet, no remote desktop. Imported scripts are **parsed, never executed**.
 
 | | |
 |---|---|
 | **Plugin ID** | `jmeter-postman-har-import` (unchanged since 1.0, so Plugins Manager updates keep working) |
-| **Latest version** | 1.1.1 |
+| **Latest version** | 1.2.0 |
 | **Requires** | JMeter 5.5+ (built against 5.6.3), Java 8+ |
 | **License** | Apache 2.0 |
 
@@ -23,7 +23,11 @@
 | Swagger 2.0 / OpenAPI 3.x | `.json`, `.yaml`, `.yml` | 1.1.0 | `$ref` resolution, sample bodies |
 | **k6** | `.js`, `.mjs`, `.ts` | **1.1.1** | static analysis of the script |
 | **Locust** | `.py` | **1.1.1** | `HttpUser` / `TaskSet` classes |
-| **Gatling, Java DSL** | `.java` | **1.1.1** | Scala and Kotlin are not supported yet |
+| **Gatling** | `.java` | **1.1.1** | Java DSL |
+| **Gatling, Scala and Kotlin** | `.scala`, `.kt`, `.kts` | **1.2.0** | same mapping as Java |
+| **LoadRunner / VuGen** | `.c`, `.usr` | **1.2.0** | Web (HTTP/HTML) action files and projects |
+| **NeoLoad** | `.nlp`, `.xml`, `.json`, `.yaml`, `.yml` | **1.2.0** | best effort, proprietary format |
+| **ZIP archives** | `.zip` (and `.nlp` that is a ZIP) | **1.2.0** | any mix of the above, read safely in memory |
 
 The file type is detected from the extension **and** the content. Files that are not recognised are rejected with a specific message.
 
@@ -34,8 +38,11 @@ The file type is detected from the extension **and** the content. Files that are
 | **One dialog** | Pick one or many files, preview every request in a table, tick or untick requests before generating |
 | **Auto-detection** | Extension + content decide the converter; the **File type** list can force one format |
 | **Conversion warnings** | A Warnings column, a hover tooltip with every warning, an Import notes pop-up and the warnings in each sampler's comment. Nothing is dropped silently |
+| **Conversion report** | A report tab with tool, counts, hosts, methods, endpoints, payload previews and warnings grouped by kind; copy or save it (also `--report` on the command line) |
+| **ZIP archives** | Import a whole project archive; unsafe paths and zip bombs are rejected, nothing is written to disk |
 | **Host filter** | Untick hosts (analytics, CDNs, third parties) to drop all their requests at once |
 | **Field mapping** | Protocol, server name, port, path, method, query parameters, headers, body, authentication, cookies and think time go into the matching JMeter fields - the full URL is never put into the Path field |
+| **Correlation** | LoadRunner `web_reg_save_param*` boundaries become Regular Expression Extractors; other correlation is reported with the variable name to create |
 | **Thread Group** | Threads, ramp-up and loop count set in the dialog |
 | **Base URL override** | Point every request at another environment, e.g. `https://staging.acme.io:8443/api` |
 | **Timers and pages** | HAR waiting time, k6 `sleep`, Locust `wait_time` / `time.sleep` and Gatling `pause` as Constant Timers; HAR pages and k6 groups / Gatling groups as Transaction Controllers |
@@ -47,7 +54,7 @@ The file type is detected from the extension **and** the content. Files that are
 
 ### Tools menu
 
-- **Import Script / Collection (HAR, Postman, OpenAPI, k6, Locust, Gatling)...** (auto-detects the file type)
+- **Import Script / Collection (HAR, Postman, OpenAPI, k6, Locust, Gatling, LoadRunner, NeoLoad)...** (auto-detects the file type)
 
 One entry, one dialog. The **File type** list defaults to *Auto-detect*; pick one format to accept only that format. (Before 1.1.1 the entry was called *Import Postman / HAR / OpenAPI...*.)
 
@@ -73,7 +80,7 @@ Scripts are **parsed, never executed**. Constants, template literals, `JSON.stri
 Example:
 
 ```javascript
-http.post('[https://api.example.com/v1/users](https://api.example.com/v1/users)',
+http.post('https://api.example.com/v1/users',
   JSON.stringify({ name: 'John', age: 30 }),
   { headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer abc123' } });
 ```
@@ -107,10 +114,10 @@ response data (`resp.json()[...]`) stays a `${variable}` you must extract; loops
 a missing `host` becomes the variable `${host}`.
 Samples: [`docs/samples/locust`](docs/samples/locust).
 
-## Gatling simulations - Java DSL (since 1.1.1)
+## Gatling simulations - Java, Scala and Kotlin (Java since 1.1.1, Scala / Kotlin since 1.2.0)
 
-Import `.java` Gatling simulations (File type: *Auto-detect* or *Gatling simulation*). The file is parsed, never compiled or run.
-**Scala (`.scala`) and Kotlin (`.kt`) are not supported yet.**
+Import `.java`, `.scala`, `.kt` and `.kts` Gatling simulations (File type: *Auto-detect* or *Gatling simulation*). The file is parsed, never compiled or run.
+Scala (`s"..."`, `"""..."""` with `.stripMargin`, `=>` lambdas, `Map("a" -> "b")`, `group("g") { ... }`, `repeat(3) { ... }`, `.asJson`, `status.is(200)`) and Kotlin (string templates, `.trimIndent()`, `mapOf("a" to "b")`, `{ session -> ... }`) use the same mapping as Java.
 
 | Gatling | JMeter |
 |---|---|
@@ -126,7 +133,70 @@ Import `.java` Gatling simulations (File type: *Auto-detect* or *Gatling simulat
 
 **Limitations** (reported as warnings): `setUp(...)` load profiles, feeders (add a CSV Data Set Config), `saveAs` extractors, other checks, custom `exec(session -> ...)` code,
 `resources(...)`, `disableFollowRedirect` and conditional / loop constructs other than `repeat` (imported once, flagged) are not converted exactly.
-Samples: [`docs/samples/gatling`](docs/samples/gatling).
+Samples: [`docs/samples/gatling`](docs/samples/gatling) (Java, Scala and Kotlin).
+
+## LoadRunner / VuGen (since 1.2.0)
+
+Import `.c` action files (`vuser_init.c`, `Action.c`, `vuser_end.c`, custom actions) or a `.usr` project file (File type: *Auto-detect* or *LoadRunner script*).
+For a `.usr` file the plugin reads the action files listed in its `[Actions]` section from the **same folder** (never from a parent folder), in run order: `vuser_init`, the actions, `vuser_end`. The C code is parsed, never compiled or run.
+
+| LoadRunner | JMeter |
+|---|---|
+| `web_url("name", "URL=...")` | GET sampler named after the step; query string split into parameters |
+| `web_submit_data(... ITEMDATA, "Name=", "Value=", ENDITEM ...)` | POST (or GET) with form parameters; `EncType=multipart/form-data` and `File=yes` give a multipart request |
+| `web_custom_request(... "Method=", "Body=", "EncType=")` | sampler with that method and raw body; `BodyFilePath` via `${__FileToString(...)}`; a body without `Method=` is treated as POST and flagged |
+| `web_rest(... HEADERS, "Name=", "Value=", ENDHEADER ...)` | sampler with those headers |
+| `web_add_header` / `web_add_auto_header` / `web_revert_auto_header` | header on the next request only / on all following requests / removed |
+| `web_add_cookie("n=v; DOMAIN=host")`, `web_set_user(user, pass, "host:port")` | `Cookie` header and `Authorization: Basic` for the matching host |
+| `{param}` in URLs, bodies and headers | `${param}` |
+| `lr_think_time(n)` | Constant Timer on the next request |
+| `lr_start_transaction` / `lr_end_transaction` | Transaction folder |
+| `web_reg_save_param("p", "LB=", "RB=", "Ord=")`, `_ex`, `_regexp` | **Regular Expression Extractor** that stores `${p}` |
+| `EXTRARES` resources | extra GET requests (flagged) |
+
+**Limitations** (reported as warnings): Web (HTTP/HTML) protocol only; the `.prm` parameter file is not read (parameters stay `${name}` and are listed so you can define them with a CSV Data Set Config); `web_reg_save_param_json` / `_xpath` and `web_reg_find` are not converted; `web_link`, `web_image` and `web_submit_form` have no URL in the script and are not converted; URLs or bodies built with C string functions are not evaluated; `if` / `for` / `while` / `switch` blocks are imported as written and flagged.
+Samples: [`docs/samples/loadrunner`](docs/samples/loadrunner).
+
+## NeoLoad (since 1.2.0, best effort)
+
+Import exported NeoLoad project resources: XML (`.xml`, or a `.nlp` that is XML), JSON, as-code YAML, or a ZIP of those (File type: *Auto-detect* or *NeoLoad project*).
+
+NeoLoad's native project format is **proprietary and undocumented**, so the importer does not rely on one fixed schema. It turns the XML / JSON / YAML into a tree and recognises HTTP requests by their content: an element with a URL / path **and** an HTTP method (or an element named after one), with its headers, query / form parameters, body, content type, cookies, authentication and server reference (resolved through the server definitions in the file; default ports are dropped).
+
+| NeoLoad | JMeter |
+|---|---|
+| User path | folder |
+| Transaction / container / page | Transaction folder |
+| HTTP request / action (method, path or URL, host, port, scheme) | HTTP Request sampler (host, port, protocol and path in separate fields) |
+| Header, parameter, post parameter, body, cookie | headers, query or form parameters, raw body, `Cookie` header |
+| Authentication (basic, bearer) | `Authorization` header |
+| Delay / think time | Constant Timer on the next request |
+| Constant variable | User Defined Variable |
+
+**Please note:** this was tested with synthetic examples written from the common structure of NeoLoad XML and as-code YAML, **not** with a large set of real exports. A binary `.nlp` cannot be read (export the project as XML or as-code YAML). Elements that look like actions but were not recognised as requests are counted and named in a warning, and every NeoLoad import carries a reminder to review the requests. If your project is not recognised, a small anonymised sample makes it easy to add support.
+Samples: [`docs/samples/neoload`](docs/samples/neoload).
+
+## ZIP archives (since 1.2.0)
+
+Add a `.zip` file (or a `.nlp` that is a ZIP) like any other file. Every supported script, project file and API definition inside is converted and shown in its own folder named after its path inside the archive, so one archive can mix k6, Locust, Gatling, LoadRunner, NeoLoad, HAR, Postman and OpenAPI files.
+
+- **Safe by design:** the archive is read in memory and **nothing is extracted to disk**. Entry names with `..`, absolute paths, drive letters or NUL characters are rejected and reported. Limits: 5,000 entries, 20 MB per entry, 100 MB in total, 3 levels of nested archives, and a compression-ratio check against zip bombs.
+- A LoadRunner `.usr` inside the archive uses its own action files (they are not imported twice).
+- Files that are not scripts or API definitions (images, text, `package.json`, Postman environments) are ignored and counted; files that look like scripts but are not recognised are listed as skipped; the **File type** setting restricts which tool is imported.
+- An archive without any supported content gives a message that names what was found instead of failing silently.
+
+Sample: [`docs/samples/zip`](docs/samples/zip).
+
+## Conversion report (since 1.2.0)
+
+The **3. Conversion report** tab shows what was found and how well it converts, before anything is generated. It updates as you tick or untick requests and hosts.
+
+- Detected source tool(s) and source files; requests found, selected for import, extracted without warnings and converted with warnings; unsupported items
+- Hosts, HTTP methods, and every endpoint with its header names and a payload preview (header values such as tokens are never printed)
+- Warnings grouped by kind: dynamic URLs and run-time values, correlation (values that need an extractor), unsupported custom code and operations, authentication, missing request body, and unrecognised or skipped resources
+- **Copy report**, **Save report...**, and a check box to save `<name>_report.txt` next to the `.jmx`; on the command line use `--report <file>` (or `--report -` for the console)
+
+The kinds are assigned from keywords in the warning text. Example reports are next to the sample plans in `docs/samples`.
 
 ## Installation
 
@@ -141,7 +211,7 @@ Samples: [`docs/samples/gatling`](docs/samples/gatling).
 Add this line to `<JMETER_HOME>/bin/user.properties`, then restart JMeter:
 
 ```properties
-jpgc.repo.address=[https://raw.githubusercontent.com/praveen2410-pk/jmeter-import-plugin/main/plugin-repo/jmeter-import-plugin.json](https://raw.githubusercontent.com/praveen2410-pk/jmeter-import-plugin/main/plugin-repo/jmeter-import-plugin.json)
+jpgc.repo.address=https://raw.githubusercontent.com/praveen2410-pk/jmeter-import-plugin/main/plugin-repo/jmeter-import-plugin.json
 ```
 
 Open **Options > Plugins Manager > Available Plugins**, search for *Script Importer* and install.
@@ -152,7 +222,7 @@ Open **Options > Plugins Manager > Available Plugins**, search for *Script Impor
 
 1. **Tools > Import Script / Collection...**
 2. **Add file(s)...** and, for Postman, optionally a **Postman environment** file. The requests appear in the table. Use **Remove selected** (or the Delete key) to drop one file, **Clear all** to drop everything.
-3. Read the **Import notes** pop-up and the **Warnings** column (hover a row for details). Untick requests or hosts you do not want.
+3. Read the **Import notes** pop-up, the **Warnings** column (hover a row for details) and the **Conversion report** tab. Untick requests or hosts you do not want.
 4. On the **Options** tab set threads, base URL and the extras you need. Only the options that apply to the loaded file types are shown.
 5. Choose **Replace current plan**, **Merge into current plan** or **Save .jmx only**, then **Import**.
 
@@ -180,6 +250,7 @@ Sample inputs and generated plans are in [`docs/samples`](docs/samples).
 | Auth | `Authorization` or API key header / query parameter |
 | Recorded waiting time, `sleep`, `wait_time`, `pause` | Constant Timer on the sampler |
 | Recorded, documented or checked status | Response Assertion (Response Code, equals) |
+| LoadRunner correlation with boundaries | Regular Expression Extractor under the next request |
 | Anything that could not be converted exactly | A warning (table, tooltip, import notes, sampler comment) |
 
 Postman dynamic variables mapped: `$guid`, `$randomUUID`, `$timestamp`, `$randomInt`.
@@ -210,19 +281,19 @@ java -Djmeter.home=$JMETER_HOME \
      --threads 10 --loops 5 --assertions --defaults --cookies
 ```
 
-Options: `--type postman|har|openapi|k6|locust|gatling`, `--base-url`, `--exclude-host`, `--timers`, `--skip-static`, `--no-pages`, `--host-var`, `--csv`, `--ramp-up`, `--scripts`, `--no-graphql`. Multiple input files are merged into one plan. On Windows use `;` as the classpath separator.
+Options: `--type postman|har|openapi|k6|locust|gatling|loadrunner|neoload`, `--report <file|->`, `--base-url`, `--exclude-host`, `--timers`, `--skip-static`, `--no-pages`, `--host-var`, `--csv`, `--ramp-up`, `--scripts`, `--no-graphql`. Multiple input files are merged into one plan. On Windows use `;` as the classpath separator.
 
 ## Build from source
 
 Requires JDK 8+ and Maven 3.6+.
 
 ```bash
-git clone [https://github.com/praveen2410-pk/jmeter-import-plugin.git](https://github.com/praveen2410-pk/jmeter-import-plugin.git)
+git clone https://github.com/praveen2410-pk/jmeter-import-plugin.git
 cd jmeter-import-plugin
 mvn clean package
 ```
 
-Output: `target/jmeter-import-plugin-1.1.1.jar` (Gson and SnakeYAML are shaded and relocated, so they never clash with JMeter libraries). The 57 unit tests run as part of the build.
+Output: `target/jmeter-import-plugin-1.2.0.jar` (Gson and SnakeYAML are shaded and relocated, so they never clash with JMeter libraries). The 112 unit and integration tests run as part of the build (the JMX XML checks need `-Djmeter.home=<JMeter folder>` and are skipped otherwise).
 
 To target another JMeter version: `mvn clean package -Djmeter.version=5.6.3`
 
@@ -246,16 +317,21 @@ Offline build machine? Run `mvn dependency:go-offline` once on a connected machi
 │   ├── JsParser.java            # tolerant JavaScript / TypeScript parser (k6)
 │   ├── LocustConverter.java     # Locust file -> model
 │   ├── PyParser.java            # tolerant Python parser (Locust)
-│   ├── GatlingConverter.java    # Gatling Java simulation -> model
-│   ├── DslParser.java           # Java-syntax DSL call-chain parser (Gatling)
+│   ├── GatlingConverter.java    # Gatling Java / Scala / Kotlin simulation -> model
+│   ├── DslParser.java           # DSL call-chain parser for Java, Scala and Kotlin (Gatling)
+│   ├── LoadRunnerConverter.java # LoadRunner .c / .usr -> model
+│   ├── CParser.java             # tolerant C parser (LoadRunner)
+│   ├── NeoLoadConverter.java    # NeoLoad XML / JSON / YAML -> model (heuristic)
+│   ├── ZipImporter.java         # safe in-memory ZIP archive import
+│   ├── ConversionReport.java    # summary and warnings report (dialog, CLI)
 │   ├── Val.java, Env.java, JsonOut.java   # shared static evaluation helpers
 │   ├── ImportModel.java, Req.java, ImportOptions.java   # common model
 │   ├── PlanWriter.java          # model + options -> JMeter test plan (single JMX writer)
 │   ├── ScriptConverter.java     # Postman JS -> Groovy for JSR223
 │   ├── GraphQl.java             # GraphQL request detection
 │   └── Cli.java                 # headless converter
-├── src/test/                    # 57 unit tests + sample resources
-├── docs/samples/                # example inputs and generated plans (Postman, HAR, OpenAPI, k6, Locust, Gatling)
+├── src/test/                    # 112 unit and integration tests + sample resources
+├── docs/samples/                # example inputs, generated plans and reports for every format
 ├── plugin-repo/jmeter-import-plugin.json   # Plugins Manager descriptor
 ├── .github/workflows/build.yml  # CI build, tests, release jar
 ├── CHANGELOG.md, RELEASE_NOTES.md
@@ -266,21 +342,34 @@ All converters fill the same neutral model (`ImportModel` / `Req`); there is a s
 
 ## Roadmap
 
-Not part of 1.1.1 and **not supported yet**: Gatling Scala and Kotlin, LoadRunner / VuGen, NeoLoad, ZIP archives with several scripts, and an extended conversion report. They are planned for later releases.
-
-| Phase | Planned support | Status |
+| Phase | Support | Status |
 |---|---|---|
-| **Phase 1** | Universal format auto-detection and **k6** (`.js`, `.mjs`, `.ts`) | Released in 1.1.1 |
-| **Phase 2** | **Locust** (`.py`) and **Gatling** (Java) | Released in 1.1.1 |
-| **Phase 3** | **Gatling** (Scala / Kotlin) and **LoadRunner / VuGen** (`.c`, `.usr`) | Planned |
-| **Phase 4** | **NeoLoad** (`.nlp` / XML / JSON projects) and safe **ZIP** archive import | Planned |
-| **Phase 5** | Conversion summary & warning report in the preview dialog (for dynamic URLs and unsupported custom code) | Planned |
+| Phase 1 | Universal format auto-detection and k6 (`.js`, `.mjs`, `.ts`) | Released in 1.1.1 |
+| Phase 2 | Locust (`.py`) and Gatling (Java) | Released in 1.1.1 |
+| Phase 3 | Gatling (Scala / Kotlin) and LoadRunner / VuGen (`.c`, `.usr`) | Released in 1.2.0 |
+| Phase 4 | NeoLoad (`.nlp` / XML / JSON projects) and safe ZIP archive import | Released in 1.2.0 (NeoLoad is best effort) |
+| Phase 5 | Conversion summary and warning report in the preview dialog | Released in 1.2.0 |
+
+Ideas for later releases: reading LoadRunner `.prm` parameter files and generating CSV Data Set Configs, JSON / XPath extractors for correlation (`web_reg_save_param_json`, Gatling `jsonPath(...).saveAs`, k6 `res.json()`), more NeoLoad project layouts as real samples become available, and Postman environments inside archives.
 
 ## Releasing a new version
 
 1. Update `<version>` in `pom.xml`, add the version to `plugin-repo/jmeter-import-plugin.json`, and update `CHANGELOG.md` and `RELEASE_NOTES.md`.
-2. Commit, then tag: `git tag v1.1.1 && git push origin v1.1.1` (use the new version number for later releases).
+2. Commit, then tag: `git tag v1.2.0 && git push origin v1.2.0` (use the new version number for later releases).
 3. GitHub Actions builds and tests the jar and attaches it to the GitHub Release with `RELEASE_NOTES.md` as the description.
+
+The version in the descriptor must match the jar's real version, otherwise Plugins Manager shows an empty details page.
+
+## Publishing to the official JMeter Plugins catalogue
+
+The catalogue (jmeter-plugins.org) is generated from JSON descriptors in the [jmeter-plugins](https://github.com/undera/jmeter-plugins) repository.
+
+1. Make sure a public GitHub Release holds the jar (stable `downloadUrl`).
+2. Fork the jmeter-plugins repository and add your descriptor from `plugin-repo/jmeter-import-plugin.json` under `site/dat/repo/`.
+3. Open a pull request and follow the maintainers' feedback.
+4. Add a screenshot URL (`screenshotUrl`) so the plugin shows an image like other plugins.
+
+See https://jmeter-plugins.org/wiki/ for the current contribution rules.
 
 ## Acknowledgements
 

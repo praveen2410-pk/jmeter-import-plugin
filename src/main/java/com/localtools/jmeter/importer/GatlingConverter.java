@@ -59,11 +59,14 @@ final class GatlingConverter {
         m.source = fileName;
         m.planName = "Gatling Import - " + fileName;
         m.type = Importer.Type.GATLING;
-        DslParser.Program prog = DslParser.parse(source);
+        String lower = fileName.toLowerCase(Locale.ROOT);
+        DslParser.Lang lang = lower.endsWith(".scala") ? DslParser.Lang.SCALA
+                : lower.endsWith(".kt") || lower.endsWith(".kts") ? DslParser.Lang.KOTLIN : DslParser.Lang.JAVA;
+        DslParser.Program prog = DslParser.parse(source, lang);
         for (String err : prog.errors) {
             m.warn("Part of the simulation could not be parsed and was skipped (" + err + ").");
         }
-        new Run(m, fileName, prog).run();
+        new Run(m, fileName, prog, lang).run();
         return m;
     }
 
@@ -77,6 +80,7 @@ final class GatlingConverter {
         final ImportModel model;
         final String file;
         final DslParser.Program prog;
+        final DslParser.Lang lang;
         final Map<String, DslParser.Decl> decls = new LinkedHashMap<>();
         final Map<String, Proto> protocols = new LinkedHashMap<>();
         final Map<String, String> scenarioProtocol = new LinkedHashMap<>();
@@ -91,10 +95,11 @@ final class GatlingConverter {
         int depth;
         boolean baseWarned;
 
-        Run(ImportModel model, String file, DslParser.Program prog) {
+        Run(ImportModel model, String file, DslParser.Program prog, DslParser.Lang lang) {
             this.model = model;
             this.file = file;
             this.prog = prog;
+            this.lang = lang;
             stack.add(model.root);
         }
 
@@ -192,6 +197,18 @@ final class GatlingConverter {
         void mapScenarioProtocols() {
             for (DslParser.E e : prog.exprs) {
                 DslParser.visit(e, n -> {
+                    if (n instanceof DslParser.Call && ((DslParser.Call) n).name.equals("protocols")
+                            && rootCallName(n, "setUp") && !((DslParser.Call) n).args.isEmpty()
+                            && ((DslParser.Call) n).args.get(0) instanceof DslParser.Name) {
+                        String id = ((DslParser.Name) ((DslParser.Call) n).args.get(0)).id;
+                        if (protocols.containsKey(id)) {
+                            defaultProto = protocols.get(id);
+                        }
+                    }
+                });
+            }
+            for (DslParser.E e : prog.exprs) {
+                DslParser.visit(e, n -> {
                     if (n instanceof DslParser.Call && ((DslParser.Call) n).name.equals("setUp")) {
                         for (DslParser.E a : ((DslParser.Call) n).args) {
                             DslParser.E root = chainRoot(a);
@@ -271,6 +288,24 @@ final class GatlingConverter {
             if (e instanceof DslParser.Numb) {
                 return ((DslParser.Numb) e).raw.replaceAll("[lLfFdD]$", "");
             }
+            if (e instanceof DslParser.Tpl) {
+                StringBuilder sb = new StringBuilder();
+                for (Object part : ((DslParser.Tpl) e).parts) {
+                    if (part instanceof String) {
+                        sb.append(el((String) part));
+                        continue;
+                    }
+                    DslParser.E pe = (DslParser.E) part;
+                    String v = str(pe, guard + 1);
+                    if (v == null) {
+                        String name = pe instanceof DslParser.Name ? ((DslParser.Name) pe).id : sanitize(pe.text);
+                        v = "${" + name + "}";
+                        curNotes.add("Template value `" + shorten(pe.text) + "` is not known statically - mapped to " + v + ".");
+                    }
+                    sb.append(v);
+                }
+                return sb.toString();
+            }
             if (e instanceof DslParser.Bin && ((DslParser.Bin) e).op.equals("+")) {
                 String l = str(((DslParser.Bin) e).l, guard + 1);
                 String r = str(((DslParser.Bin) e).r, guard + 1);
@@ -289,13 +324,25 @@ final class GatlingConverter {
                 if (body == null) {
                     Matcher m = Pattern.compile("^\\s*return\\s+(.*?);?\\s*$", Pattern.DOTALL).matcher(l.body);
                     if (m.matches()) {
-                        body = DslParser.parseExpression(m.group(1));
+                        body = DslParser.parseExpression(m.group(1), lang);
                     }
                 }
                 return body == null ? null : str(body, guard + 1);
             }
             if (e instanceof DslParser.Call) {
                 DslParser.Call c = (DslParser.Call) e;
+                if (c.recv != null && (c.name.equals("stripMargin") || c.name.equals("trimIndent") || c.name.equals("trimMargin"))) {
+                    String base = str(c.recv, guard + 1);
+                    return base == null ? null : trimText(base, c.name);
+                }
+                if (c.recv == null && c.args.size() == 1 && c.args.get(0) instanceof DslParser.Lit && isSessionName(c.name)) {
+                    return "${" + ((DslParser.Lit) c.args.get(0)).v + "}";             // Scala: session("id")
+                }
+                if (c.recv != null && (c.name.equals("[]") || c.name.equals("as") || c.name.equals("asOption")
+                        || c.name.equals("apply") && c.recv instanceof DslParser.Call && ((DslParser.Call) c.recv).recv == null
+                        && isSessionName(((DslParser.Call) c.recv).name))) {
+                    return str(c.recv, guard + 1);                                      // session("id").as[String]
+                }
                 if (c.recv instanceof DslParser.Name && c.args.size() >= 1 && c.args.get(0) instanceof DslParser.Lit
                         && Arrays.asList("getString", "get", "getInt", "getLong", "getDouble", "getBoolean", "apply")
                         .contains(c.name) && isSessionName(((DslParser.Name) c.recv).id)) {
@@ -319,6 +366,40 @@ final class GatlingConverter {
                 }
             }
             return null;
+        }
+
+        /** Scala stripMargin / Kotlin trimIndent / trimMargin. */
+        String trimText(String text, String how) {
+            String[] lines = text.split("\n", -1);
+            StringBuilder sb = new StringBuilder();
+            if (how.equals("trimIndent")) {
+                int min = Integer.MAX_VALUE;
+                for (String l : lines) {
+                    if (!l.trim().isEmpty()) {
+                        int ind = 0;
+                        while (ind < l.length() && Character.isWhitespace(l.charAt(ind))) {
+                            ind++;
+                        }
+                        min = Math.min(min, ind);
+                    }
+                }
+                min = min == Integer.MAX_VALUE ? 0 : min;
+                int from = lines.length > 1 && lines[0].trim().isEmpty() ? 1 : 0;
+                int to = lines.length > from + 1 && lines[lines.length - 1].trim().isEmpty() ? lines.length - 1 : lines.length;
+                for (int i = from; i < to; i++) {
+                    sb.append(i > from ? "\n" : "").append(lines[i].length() >= min ? lines[i].substring(min) : lines[i].trim());
+                }
+                return sb.toString();
+            }
+            for (int i = 0; i < lines.length; i++) {
+                String l = lines[i];
+                int k = 0;
+                while (k < l.length() && Character.isWhitespace(l.charAt(k))) {
+                    k++;
+                }
+                sb.append(i > 0 ? "\n" : "").append(k < l.length() && l.charAt(k) == '|' ? l.substring(k + 1) : l);
+            }
+            return sb.toString();
         }
 
         boolean isSessionName(String id) {
@@ -358,6 +439,13 @@ final class GatlingConverter {
         /** Seconds / milliseconds helpers for pause(...). Returns millis or -1. */
         long millis(DslParser.E e) {
             if (e instanceof DslParser.Numb) {
+                Matcher dm = Pattern.compile("^(\\d+(?:\\.\\d+)?)\\.(millis?|milliseconds?|seconds?|minutes?)$")
+                        .matcher(((DslParser.Numb) e).raw);
+                if (dm.matches()) {                                     // Scala: 500.milliseconds, 2.seconds
+                    double v = Double.parseDouble(dm.group(1));
+                    String unit = dm.group(2);
+                    return unit.startsWith("milli") ? Math.round(v) : unit.startsWith("minute") ? Math.round(v * 60000) : Math.round(v * 1000);
+                }
                 return Math.round(((DslParser.Numb) e).v * 1000);
             }
             if (e instanceof DslParser.Call) {
@@ -379,6 +467,19 @@ final class GatlingConverter {
 
         List<String[]> pairs(DslParser.E e) {
             List<String[]> out = new ArrayList<>();
+            if (e instanceof DslParser.Call && ((DslParser.Call) e).recv == null && Arrays.asList("Map", "mapOf", "hashMapOf",
+                    "linkedMapOf", "mutableMapOf", "Seq", "List", "listOf").contains(((DslParser.Call) e).name)) {
+                for (DslParser.E a : ((DslParser.Call) e).args) {
+                    if (a instanceof DslParser.Bin && (((DslParser.Bin) a).op.equals("->") || ((DslParser.Bin) a).op.equals("to"))) {
+                        out.add(new String[] {str(((DslParser.Bin) a).l, 0), str(((DslParser.Bin) a).r, 0)});
+                    } else if (a instanceof DslParser.Arr && ((DslParser.Arr) a).items.size() == 2) {
+                        out.add(new String[] {str(((DslParser.Arr) a).items.get(0), 0), str(((DslParser.Arr) a).items.get(1), 0)});
+                    } else {
+                        return null;
+                    }
+                }
+                return out;
+            }
             if (e instanceof DslParser.Call) {
                 DslParser.Call c = (DslParser.Call) e;
                 if (c.recv instanceof DslParser.Name && ((DslParser.Name) c.recv).id.equals("Map") && c.name.equals("of")) {
@@ -564,14 +665,15 @@ final class GatlingConverter {
                 if (n.equals("scenario")) {
                     continue;
                 }
-                if (BODIES.contains(n)) {
-                    body(head, c, proto, level);
+                if (BODIES.contains(n) || (n.equals("apply") && head != null)) {
+                    body(head, c.args, proto, level);
                     continue;
                 }
                 if (HEADS.contains(n)) {
                     head = c;
-                    if (n.equals("group") || n.equals("repeat") || n.equals("exitBlockOnFail") || n.equals("tryMax")) {
-                        // bodies come with on(...)
+                    List<DslParser.E> inline = inlineBodies(c);
+                    if (!inline.isEmpty()) {
+                        body(c, inline, proto, level);       // Scala / Kotlin: group("g") { ... }, randomSwitch(...)
                     }
                     continue;
                 }
@@ -603,6 +705,9 @@ final class GatlingConverter {
         void resolveName(String name, DslParser.E at, Proto proto, int level) {
             DslParser.Decl d = decls.get(name);
             if (d == null) {
+                if (IGNORED.contains(name)) {
+                    return;
+                }
                 if (!name.equals("http") && !name.equals("scn")) {
                     model.warn("`" + name + "` (line " + at.line + ") could not be resolved to a chain or request defined in this file.");
                 }
@@ -622,6 +727,12 @@ final class GatlingConverter {
         }
 
         void execArg(DslParser.E a, Proto proto, int level) {
+            if (a instanceof DslParser.Blk) {
+                for (DslParser.E item : ((DslParser.Blk) a).items) {
+                    execArg(item, proto, level);
+                }
+                return;
+            }
             if (a instanceof DslParser.Lam) {
                 model.warn("Custom code `exec(" + shorten(a.text) + ")` on line " + a.line + " was not converted (session logic).");
                 return;
@@ -655,12 +766,20 @@ final class GatlingConverter {
             pendingThink += lo;
         }
 
-        void body(DslParser.Call head, DslParser.Call on, Proto proto, int level) {
-            String kind = head == null ? "block" : head.name;
-            List<DslParser.E> bodies = new ArrayList<>();
-            for (DslParser.E a : on.args) {
-                bodies.add(a);
+        List<DslParser.E> inlineBodies(DslParser.Call head) {
+            List<DslParser.E> out = new ArrayList<>();
+            boolean sw = head.name.equals("randomSwitch") || head.name.equals("uniformRandomSwitch")
+                    || head.name.equals("roundRobinSwitch") || head.name.equals("randomSwitchOrElse");
+            for (DslParser.E a : head.args) {
+                if (a instanceof DslParser.Blk || (sw && !(a instanceof DslParser.Lit) && !(a instanceof DslParser.Numb))) {
+                    out.add(a);
+                }
             }
+            return out;
+        }
+
+        void body(DslParser.Call head, List<DslParser.E> bodies, Proto proto, int level) {
+            String kind = head == null ? "block" : head.name;
             if (kind.equals("group")) {
                 String name = str(head.args.isEmpty() ? null : head.args.get(0), 0);
                 ImportModel.Node g = ImportModel.Node.page(name == null ? "group" : name);
@@ -717,6 +836,19 @@ final class GatlingConverter {
 
         /** An argument of on(...) / then(...): a chain, a Choice.withWeight(..., chain), or a lambda. */
         void chainArg(DslParser.E b, Proto proto, int level) {
+            if (b instanceof DslParser.Blk) {
+                for (DslParser.E item : ((DslParser.Blk) b).items) {
+                    chainArg(item, proto, level);
+                }
+                return;
+            }
+            if (b instanceof DslParser.Bin && ((DslParser.Bin) b).op.equals("->")) {
+                chainArg(((DslParser.Bin) b).r, proto, level);                // Scala: 60.0 -> exec(...)
+                return;
+            }
+            if (b instanceof DslParser.Numb) {
+                return;
+            }
             if (b instanceof DslParser.Call && ((DslParser.Call) b).recv instanceof DslParser.Name
                     && ((DslParser.Name) ((DslParser.Call) b).recv).id.equals("Choice")) {
                 for (DslParser.E x : ((DslParser.Call) b).args) {
@@ -1031,7 +1163,8 @@ final class GatlingConverter {
         void check(Req r, DslParser.E ch, Set<Integer> codes) {
             List<DslParser.E> els = flatten(ch);
             DslParser.E root = els.get(0);
-            String rootName = root instanceof DslParser.Call ? ((DslParser.Call) root).name : "";
+            String rootName = root instanceof DslParser.Call ? ((DslParser.Call) root).name
+                    : root instanceof DslParser.Name ? ((DslParser.Name) root).id : "";
             if (rootName.equals("status")) {
                 for (DslParser.E el : els) {
                     if (el instanceof DslParser.Call) {

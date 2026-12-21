@@ -1,6 +1,79 @@
 # Changelog
 
-## V1.1.1
+## 1.2.0 - 2026-12-21
+
+Completes the universal importer: Gatling Scala and Kotlin, LoadRunner / VuGen, NeoLoad, safe ZIP archive import and a conversion report.
+This release delivers **Phase 3** (Gatling Scala / Kotlin, LoadRunner), **Phase 4** (NeoLoad, ZIP archives) and **Phase 5** (conversion summary and warning report).
+All formats from 1.1.1 (Postman, HAR, OpenAPI, k6, Locust, Gatling Java) behave exactly as before and their tests still pass.
+
+### Added - new source formats
+
+- **Gatling Scala** (`.scala`) and **Gatling Kotlin** (`.kt`, `.kts`) - the same converter and the same mapping as the Java DSL
+  - Scala: `s"..."` interpolation, `"""..."""` raw strings with `.stripMargin`, `=>` lambdas, `Map("a" -> "b")`, tuples, trailing blocks (`group("g") { ... }`, `repeat(3) { ... }`, `.exec { session => ... }`), curried bodies (`doIf("#{x}")(exec(...))`), `randomSwitch(60.0 -> exec(...))`, properties without parentheses (`.asJson`, `status.is(200)`), `session("id").as[String]`, durations such as `500.milliseconds`
+  - Kotlin: `$name` / `${expr}` string templates, `"""..."""` with `.trimIndent()` / `.trimMargin()`, `mapOf("a" to "b")`, `{ session -> ... }` lambdas, `private val` / `fun` declarations, `init { setUp(...) }`
+  - A global `setUp(...).protocols(p)` now selects the protocol for all scenarios (this was previously only honoured when `protocols` was given per scenario)
+- **LoadRunner / VuGen** (`.c`, `.usr`)
+  - Action files (`vuser_init.c`, `Action.c`, `vuser_end.c`, custom actions) and `.usr` project files; the `.usr` `[Actions]` section decides which files are read and in which order. Action files are only read from the project's own folder (never from a parent folder)
+  - `web_url`, `web_submit_data` (POST / GET, urlencoded and multipart, `File=yes` uploads), `web_custom_request` (`Body`, `BodyFilePath`, `EncType`), `web_rest` (with `HEADERS ... ENDHEADER`), `EXTRARES` embedded resources (imported as GET requests and flagged)
+  - `web_add_header` (applies to the next request only), `web_add_auto_header` / `web_revert_auto_header`, `web_add_cookie` (host matched by `DOMAIN`), `web_set_user` (Basic authentication for the matching host:port), `Referer=`
+  - `{parameter}` becomes `${parameter}`; `lr_save_string` with a constant becomes a User Defined Variable; parameters that are used but defined elsewhere (the `.prm` file, correlation) are reported
+  - `lr_think_time(n)` becomes a Constant Timer on the next request; `lr_start_transaction` / `lr_end_transaction` become Transaction folders; `if` / `for` / `while` / `switch` blocks are imported as written and flagged
+  - **Correlation:** `web_reg_save_param`, `web_reg_save_param_ex` (left / right boundaries, ordinal) and `web_reg_save_param_regexp` become a **Regular Expression Extractor** under the next request; `web_reg_save_param_json` / `_xpath` and `web_reg_find` are reported as warnings (not converted)
+  - Calls to helper functions defined in the script are followed; `web_link`, `web_image`, `web_submit_form` (no URL in the script) and unknown `web_*` functions are reported, never silently dropped
+  - `#define NAME "value"` constants are resolved
+- **NeoLoad** (`.nlp` as XML, `.xml`, `.json`, `.yaml`, `.yml`, and ZIPs of those) - **best effort**
+  - NeoLoad's native project format is proprietary, so requests are recognised by structure rather than a fixed schema: an element with a URL / path and an HTTP method (or named after one), its headers, query / form parameters, body, content type, cookies and authentication, and its server reference (resolved through server definitions)
+  - User paths become folders, transactions / containers become Transaction folders, delays become Constant Timers, constant variables become User Defined Variables
+  - Elements that look like actions but are not HTTP requests are counted and named in a warning; a note reminds you that the structure was not verified against a NeoLoad schema
+  - XML is parsed with DOCTYPE and external entities disabled; a binary `.nlp` produces a message telling you to export the project as XML or as-code YAML
+
+### Added - ZIP archives
+
+- **Safe ZIP import** for `.zip` files (and `.nlp` files that are ZIP archives): every supported script, project file and API definition inside is converted and placed in its own folder named after its path; one archive can mix k6, Locust, Gatling, LoadRunner, NeoLoad, HAR, Postman and OpenAPI files
+- The archive is read **in memory - nothing is extracted to disk**. Protections: entry names with `..`, absolute paths, drive letters or NUL characters are rejected and reported; at most 5,000 entries, 20 MB per entry, 100 MB in total, nested archives up to 3 levels deep, and a compression-ratio check against zip bombs
+- LoadRunner `.usr` projects inside an archive use their own action files (which are not imported twice); non-script files (images, text, `package.json`, Postman environments) are ignored and counted; files that look like scripts but are not recognised are listed as skipped; the **File type** setting filters which tools are imported from an archive
+
+### Added - conversion report (Phase 5)
+
+- New **3. Conversion report** tab in the import dialog, updated live as requests are ticked or unticked:
+  - detected source tool(s) and source files, total requests found, selected for import, extracted without warnings, converted with warnings, unsupported items
+  - hosts, HTTP methods, endpoints with header names and a payload preview (header values are never printed)
+  - warnings grouped by kind: dynamic URLs and run-time values, correlation, unsupported custom code and operations, authentication, missing request body, unrecognised or skipped resources
+  - **Copy report**, **Save report...** and an option to save `<name>_report.txt` next to the `.jmx`
+- Command line: the converter prints a one-line summary and accepts `--report <file>` (or `--report -` for the console)
+- A POST / PUT / PATCH without body or parameters is flagged as a missing body
+
+### Changed
+
+- The Tools menu entry now lists all tools: **Import Script / Collection (HAR, Postman, OpenAPI, k6, Locust, Gatling, LoadRunner, NeoLoad)...**
+- The file chooser accepts `.c`, `.usr`, `.scala`, `.kt`, `.kts`, `.nlp`, `.xml`, `.json`, `.har`, `.yaml`, `.yml` and `.zip`; the **File type** list has *LoadRunner script* and *NeoLoad project* entries; timers / pages / skip-static options apply to the new formats as well
+- Command line: `--type` accepts `loadrunner` and `neoload`; `--report` added (including in `--help` usage output)
+- `Importer` now has one dispatch shared by files and archive entries; the Postman / HAR / OpenAPI path is unchanged
+- Project name, description and Plugins Manager descriptor updated; sample inputs, generated sample `.jmx` files and sample reports are in `docs/samples` (including a sample archive)
+
+### Fixed
+
+- Parse recovery in Scala and Kotlin files no longer discards the rest of the file after one broken statement (there is no `;` to resynchronise on), and one unbalanced call in a LoadRunner function no longer loses the whole function
+- A global `setUp(...).protocols(p)` in Gatling is applied to every scenario
+- `JmxIntegrationTest.generatedPlanLoadsBackIntoJMeter` writes the generated plan to a temporary file before calling `SaveService.loadTree(File)` (compatible with JMeter 5.6.3)
+- `ImportDialog` file filters include `.kts` for Gatling/Auto-detect, `.json` for HAR, and `.zip` for Postman/OpenAPI
+
+### Internal
+
+- New classes: `CParser`, `LoadRunnerConverter`, `NeoLoadConverter`, `ZipImporter`, `ConversionReport`; `DslParser` extended for Scala and Kotlin; `Req.regexExtractors` and Regular Expression Extractor support in `PlanWriter` (only filled by the LoadRunner converter, so existing imports are unaffected)
+- No new third-party dependencies; Java 8 source level is kept
+- 112 unit and integration tests (6 existing Postman / HAR / OpenAPI + 23 k6 + 15 Locust + 13 Gatling Java + 9 Gatling Scala / Kotlin + 14 LoadRunner + 8 NeoLoad + 11 ZIP + 7 report + 6 JMX integration). The integration tests build real JMeter plans from every format; the XML checks need `-Djmeter.home=<JMeter folder>` and are skipped otherwise
+
+### Known limitations
+
+- **NeoLoad:** extraction is heuristic and was tested against synthetic examples written from the common structure of NeoLoad XML / as-code YAML, not against a large set of real exports. A binary `.nlp` cannot be read. Check every imported request and please report projects that are not recognised
+- **LoadRunner:** Web (HTTP/HTML) protocol only; `.prm` parameter files are not read (parameters become `${name}` and are reported); `web_reg_save_param_json` / `_xpath` / `web_reg_find` are reported, not converted; `web_link`, `web_image` and `web_submit_form` have no URL and are not converted; C code that computes URLs or bodies (`sprintf`, string functions) is not evaluated; control flow is imported as written
+- **Gatling Scala / Kotlin:** same limits as Java (injection profiles, feeders, extractors, custom `exec` code); the Scala and Kotlin grammars are parsed tolerantly, not compiled - unusual syntax may be reported as unparseable
+- **Archives:** Postman environment files inside an archive are not applied; archives larger than the limits above are read partially and say so
+- **Report:** warning kinds are assigned by keywords in the warning text
+- Not verified in this environment: the release JAR has to be built with `mvn clean package` and a generated plan opened and run in JMeter 5.6.x
+
+## 1.1.1 - 2026-12-06
 
 Adds k6, Locust and Gatling (Java DSL) script import on top of the existing Postman, HAR and OpenAPI import.
 This release combines the two delivery phases of the "universal importer" upgrade:
@@ -78,7 +151,7 @@ Existing Postman, HAR and OpenAPI behaviour is unchanged and all of its tests st
 - ZIP archives containing several scripts, LoadRunner and NeoLoad are **not** supported yet.
 - Not verified here: the generated plans were checked as valid XML and field by field, but the release JAR has to be built with `mvn clean package` and a generated plan opened and run in JMeter 5.6.x on your machine.
 
-## v1.1.0
+## 1.1.0
 
 - Tools menu has one entry: **Import Postman / HAR / OpenAPI...** (the separate Postman and HAR entries are gone; the file type is auto-detected)
 - Options tab is built from the files actually loaded: HAR, Postman and OpenAPI specific options only appear when a file of that type is loaded; mixed files show every relevant group
@@ -97,6 +170,6 @@ Existing Postman, HAR and OpenAPI behaviour is unchanged and all of its tests st
 - Command-line converter (`Cli`) for CI pipelines
 - Unit tests and sample files
 
-## V1.0.0
+## 1.0.0
 
 - Postman Collection v2.0 / v2.1 and HAR import from the Tools menu

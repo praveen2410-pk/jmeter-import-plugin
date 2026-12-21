@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic example: structure follows common NeoLoad XML naming, it is NOT an export of a real project. -->
+<nl-project name="Shop">
+  <servers>
+    <http-server uid="srv1" name="shop-server" host="www.shop.io" port="443" scheme="HTTPS"/>
+    <http-server uid="srv2" name="api-server" host="api.shop.io" port="8443" scheme="HTTPS"/>
+  </servers>
+  <variables>
+    <constant-variable name="userName" value="demo"/>
+  </variables>
+  <user-paths>
+    <user-path name="Checkout">
+      <containers>
+        <transaction name="Login">
+          <http-action name="Login page" server-uid="srv1">
+            <http-request method="GET" path="/login">
+              <header name="Accept" value="text/html"/>
+              <parameter name="lang" value="en"/>
+            </http-request>
+          </http-action>
+          <delay duration="2000"/>
+          <http-action name="Submit login" server-uid="srv1">
+            <http-request method="POST" path="/api/login" content-type="application/x-www-form-urlencoded">
+              <post-parameter name="user" value="${userName}"/>
+              <post-parameter name="password" value="secret"/>
+              <authentication type="basic" username="svc" password="pw"/>
+            </http-request>
+          </http-action>
+        </transaction>
+        <http-action name="Create order" server-uid="srv2">
+          <http-request method="POST" path="/orders">
+            <header name="Content-Type" value="application/json"/>
+            <body>{"item":1}</body>
+          </http-request>
+        </http-action>
+        <custom-action name="Run script"/>
+      </containers>
+    </user-path>
+  </user-paths>
+</nl-project>

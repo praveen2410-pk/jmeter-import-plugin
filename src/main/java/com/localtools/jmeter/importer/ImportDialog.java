@@ -196,7 +196,8 @@ public final class ImportDialog extends JDialog {
         });
 
         groups.add(new Group(EnumSet.noneOf(Importer.Type.class), cookies, defaults, assertions, hostVar));
-        groups.add(new Group(EnumSet.of(Importer.Type.HAR, Importer.Type.K6, Importer.Type.LOCUST, Importer.Type.GATLING), timers, skipStatic, pages));
+        groups.add(new Group(EnumSet.of(Importer.Type.HAR, Importer.Type.K6, Importer.Type.LOCUST, Importer.Type.GATLING,
+                Importer.Type.LOADRUNNER, Importer.Type.NEOLOAD), timers, skipStatic, pages));
         groups.add(new Group(EnumSet.of(Importer.Type.POSTMAN), scripts, scriptsPre, scriptsTest));
         groups.add(new Group(EnumSet.of(Importer.Type.HAR, Importer.Type.POSTMAN), graphql));
         groups.add(new Group(EnumSet.of(Importer.Type.POSTMAN, Importer.Type.OPENAPI), csv));
@@ -209,6 +210,8 @@ public final class ImportDialog extends JDialog {
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("1. Source & preview", sourcePanel());
         tabs.addTab("2. Options", new JScrollPane(optionsBody));
+        tabs.addTab("3. Conversion report", reportPanel());
+        tableModel.addTableModelListener(e -> refreshReport());
         getContentPane().add(tabs, BorderLayout.CENTER);
         getContentPane().add(buttons(), BorderLayout.SOUTH);
         refreshViews();
@@ -218,6 +221,78 @@ public final class ImportDialog extends JDialog {
 
     public static void open(Component owner, Importer.Type preset, ActionEvent e) {
         new ImportDialog(owner, preset, e).setVisible(true);
+    }
+
+    // ---------- conversion report ----------
+
+    private final javax.swing.JTextArea reportArea = new javax.swing.JTextArea();
+    private final JLabel reportSummary = new JLabel(" ");
+    private final JCheckBox saveReportWithPlan = new JCheckBox("Also save the report next to the .jmx file (<name>_report.txt)");
+
+    private JPanel reportPanel() {
+        reportArea.setEditable(false);
+        reportArea.setFont(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12));
+        JPanel p = new JPanel(new BorderLayout(6, 6));
+        p.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        JPanel top = new JPanel(new BorderLayout());
+        top.add(reportSummary, BorderLayout.CENTER);
+        JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JButton copy = new JButton("Copy report");
+        copy.addActionListener(e -> {
+            reportArea.selectAll();
+            reportArea.copy();
+            reportArea.select(0, 0);
+        });
+        JButton save = new JButton("Save report...");
+        save.addActionListener(e -> saveReportAs());
+        btns.add(copy);
+        btns.add(save);
+        top.add(btns, BorderLayout.EAST);
+        p.add(top, BorderLayout.NORTH);
+        p.add(new JScrollPane(reportArea), BorderLayout.CENTER);
+        p.add(saveReportWithPlan, BorderLayout.SOUTH);
+        return p;
+    }
+
+    private ConversionReport currentReport() {
+        List<ImportModel> models = new ArrayList<>();
+        for (int i = 0; i < fileModel.size(); i++) {
+            models.add(loaded.get(fileModel.get(i)));
+        }
+        return ConversionReport.build(models);
+    }
+
+    private void refreshReport() {
+        if (fileModel.isEmpty()) {
+            reportSummary.setText("Add files on tab 1 to see the conversion report.");
+            reportArea.setText("");
+            return;
+        }
+        ConversionReport r = currentReport();
+        reportSummary.setText(r.oneLine());
+        reportArea.setText(r.toText());
+        reportArea.setCaretPosition(0);
+    }
+
+    private void saveReportAs() {
+        if (fileModel.isEmpty()) {
+            return;
+        }
+        File first = fileModel.get(0);
+        String base = first.getName().replaceFirst("\\.[^.]+$", "");
+        JFileChooser fc = new JFileChooser(first.getParentFile());
+        fc.setSelectedFile(new File(first.getParentFile(), base + "_report.txt"));
+        if (fc.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
+            try {
+                writeReport(fc.getSelectedFile());
+            } catch (IOException ex) {
+                JOptionPane.showMessageDialog(this, "Could not save the report: " + ex.getMessage(), "Report", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+
+    private void writeReport(File f) throws IOException {
+        java.nio.file.Files.write(f.toPath(), currentReport().toText().getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     // ---------- UI ----------
@@ -372,20 +447,26 @@ public final class ImportDialog extends JDialog {
     private FileNameExtensionFilter filterFor(Importer.Type t) {
         switch (t) {
             case HAR:
-                return new FileNameExtensionFilter("HAR files (*.har)", "har");
+                return new FileNameExtensionFilter("HAR files (*.har, *.json, *.zip)", "har", "json", "zip");
             case POSTMAN:
-                return new FileNameExtensionFilter("Postman collections (*.json)", "json");
+                return new FileNameExtensionFilter("Postman collections (*.json, *.zip)", "json", "zip");
             case OPENAPI:
-                return new FileNameExtensionFilter("Swagger / OpenAPI (*.json, *.yaml, *.yml)", "json", "yaml", "yml");
+                return new FileNameExtensionFilter("Swagger / OpenAPI (*.json, *.yaml, *.yml, *.zip)", "json", "yaml", "yml", "zip");
             case K6:
-                return new FileNameExtensionFilter("k6 scripts (*.js, *.mjs, *.ts)", "js", "mjs", "ts");
+                return new FileNameExtensionFilter("k6 scripts (*.js, *.mjs, *.ts, *.zip)", "js", "mjs", "ts", "zip");
             case LOCUST:
-                return new FileNameExtensionFilter("Locust files (*.py)", "py");
+                return new FileNameExtensionFilter("Locust files (*.py, *.zip)", "py", "zip");
             case GATLING:
-                return new FileNameExtensionFilter("Gatling simulations (*.java)", "java");
+                return new FileNameExtensionFilter("Gatling simulations (*.java, *.scala, *.kt, *.kts, *.zip)",
+                        "java", "scala", "kt", "kts", "zip");
+            case LOADRUNNER:
+                return new FileNameExtensionFilter("LoadRunner scripts (*.c, *.usr, *.zip)", "c", "usr", "zip");
+            case NEOLOAD:
+                return new FileNameExtensionFilter("NeoLoad projects (*.nlp, *.xml, *.json, *.yaml, *.yml, *.zip)",
+                        "nlp", "xml", "json", "yaml", "yml", "zip");
             default:
-                return new FileNameExtensionFilter("All supported (*.har, *.json, *.yaml, *.yml, *.js, *.mjs, *.ts, *.py, *.java)",
-                        "har", "json", "yaml", "yml", "js", "mjs", "ts", "py", "java");
+                return new FileNameExtensionFilter("All supported (HAR, Postman, OpenAPI, scripts, projects, *.zip)",
+                        "har", "json", "yaml", "yml", "js", "mjs", "ts", "py", "java", "scala", "kt", "kts", "c", "usr", "nlp", "xml", "zip");
         }
     }
 
@@ -519,7 +600,7 @@ public final class ImportDialog extends JDialog {
     private Set<Importer.Type> activeTypes() {
         Set<Importer.Type> t = EnumSet.noneOf(Importer.Type.class);
         for (ImportModel m : loaded.values()) {
-            t.add(m.type);
+            t.addAll(m.types());
         }
         if (t.isEmpty() && selectedType() != Importer.Type.AUTO) {
             t.add(selectedType());
@@ -560,6 +641,7 @@ public final class ImportDialog extends JDialog {
         hostPanel.repaint();
         tableModel.fireTableDataChanged();
         fileList.repaint();
+        refreshReport();
 
         Set<Importer.Type> active = activeTypes();
         envRow.setVisible(active.contains(Importer.Type.POSTMAN)
@@ -708,6 +790,9 @@ public final class ImportDialog extends JDialog {
             HashTree tree = PlanWriter.write(models, options(), csvFile);
             try (OutputStream os = new FileOutputStream(out)) {
                 SaveService.saveTree(tree, os);
+            }
+            if (saveReportWithPlan.isSelected()) {
+                writeReport(new File(first.getParentFile(), base + "_report.txt"));
             }
             if (replace.isSelected()) {
                 openInJMeter(event, out, false);

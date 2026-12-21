@@ -1,13 +1,19 @@
 [
   {
     "id": "jmeter-postman-har-import",
-    "name": "Script Importer (Postman, HAR, OpenAPI, k6, Locust, Gatling)",
-    "description": "Import Postman collections, HAR files, Swagger/OpenAPI specs and k6, Locust and Gatling (Java) scripts into JMeter as test plans from the Tools menu. Scripts are parsed, never executed. Works fully offline.",
+    "name": "Script Importer (Postman, HAR, OpenAPI, k6, Locust, Gatling, LoadRunner, NeoLoad)",
+    "description": "Import Postman collections, HAR files, Swagger/OpenAPI specs and k6, Locust, Gatling (Java, Scala, Kotlin), LoadRunner / VuGen and NeoLoad scripts and projects - also from ZIP archives - into JMeter as test plans from the Tools menu. Scripts are parsed, never executed. A conversion report lists dynamic values, correlation and unsupported code. Works fully offline.",
     "screenshotUrl": "",
     "helpUrl": "https://github.com/praveen2410-pk/jmeter-import-plugin",
     "vendor": "praveen2410-pk",
     "markerClass": "com.localtools.jmeter.importer.ImportCommand",
     "versions": {
+      "1.2.0": {
+        "changes": "New: Gatling Scala and Kotlin (.scala, .kt, .kts), LoadRunner / VuGen (.c action files and .usr projects, web_url / web_submit_data / web_custom_request / web_rest, correlation to Regular Expression Extractors), NeoLoad project resources (XML / JSON / as-code YAML, best-effort), safe ZIP archive import with nested archives, and a Conversion report tab (also --report on the command line) with warnings grouped by kind. Existing Postman, HAR, OpenAPI, k6, Locust and Gatling Java import unchanged.",
+        "downloadUrl": "https://github.com/praveen2410-pk/jmeter-import-plugin/releases/download/v1.2.0/jmeter-import-plugin-1.2.0.jar",
+        "libs": {},
+        "depends": []
+      },
       "1.1.1": {
         "changes": "New: k6 (.js/.mjs/.ts), Locust (.py) and Gatling Java DSL (.java) import with content-based file detection, per-request conversion warnings (Warnings column, tooltip, import notes, sampler comments), Python-style JSON bodies for Locust, Gatling #{var} and session expressions mapped to ${var}. Menu entry renamed to Import Script / Collection. Existing Postman, HAR and OpenAPI import unchanged.",
         "downloadUrl": "https://github.com/praveen2410-pk/jmeter-import-plugin/releases/download/v1.1.1/jmeter-import-plugin-1.1.1.jar",

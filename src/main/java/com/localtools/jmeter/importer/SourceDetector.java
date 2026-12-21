@@ -19,7 +19,7 @@ final class SourceDetector {
     /** Largest source file that is read (protects against huge or hostile files). */
     static final long MAX_BYTES = 20L * 1024 * 1024;
 
-    private static final Set<String> SCRIPT_EXT = new HashSet<>(Arrays.asList("js", "mjs", "ts", "py", "java"));
+    private static final Set<String> SCRIPT_EXT = new HashSet<>(Arrays.asList("js", "mjs", "ts", "py", "java", "scala", "kt", "kts", "c", "usr", "nlp", "xml"));
 
     private static final Pattern K6_IMPORT = Pattern.compile(
             "(?:from\\s*|require\\s*\\(\\s*|import\\s+)['\"]k6(?:/[\\w.-]+)*['\"]");
@@ -33,6 +33,11 @@ final class SourceDetector {
     private static final Pattern LOCUST_CLIENT = Pattern.compile("\\bself\\.client\\.(?:get|post|put|patch|delete|head|options|request)\\s*\\(");
     private static final Pattern GATLING_IMPORT = Pattern.compile("import\\s+(?:static\\s+)?io\\.gatling\\.");
     private static final Pattern GATLING_CALL = Pattern.compile("\\bhttp\\s*\\(\\s*\"[^\"]*\"\\s*\\)\\s*\\.\\s*(?:get|post|put|patch|delete|head|options|httpRequest)\\s*\\(");
+
+    private static final Pattern LR_CALL = Pattern.compile(
+            "\\bweb_(?:url|submit_data|custom_request|link|image|submit_form|rest|text_link)\\s*\\(");
+    private static final Pattern LR_HINT = Pattern.compile("\\blr_(?:start_transaction|think_time|eval_string)\\s*\\(|\\bAction\\s*\\(");
+    private static final Pattern USR_HINT = Pattern.compile("(?im)^\\s*\\[(?:General|Actions)\\]");
 
     private SourceDetector() {
     }
@@ -76,12 +81,21 @@ final class SourceDetector {
                 return Importer.Type.K6;
             }
         }
+        if (ext.equals("nlp") || (ext.equals("xml") && NeoLoadConverter.looksLikeNeoLoad(text))) {
+            return Importer.Type.NEOLOAD;
+        }
+        if (ext.equals("c") && (LR_CALL.matcher(text).find() || (LR_HINT.matcher(text).find() && text.contains("lr_")))) {
+            return Importer.Type.LOADRUNNER;
+        }
+        if (ext.equals("usr") && USR_HINT.matcher(text).find()) {
+            return Importer.Type.LOADRUNNER;
+        }
         if (ext.equals("py")) {
             if (LOCUST_IMPORT.matcher(text).find() || LOCUST_CLIENT.matcher(text).find()) {
                 return Importer.Type.LOCUST;
             }
         }
-        if (ext.equals("java")) {
+        if (ext.equals("java") || ext.equals("scala") || ext.equals("kt") || ext.equals("kts")) {
             if (GATLING_IMPORT.matcher(text).find() || GATLING_CALL.matcher(text).find()) {
                 return Importer.Type.GATLING;
             }
@@ -96,10 +110,19 @@ final class SourceDetector {
             return fileName + " is not recognised as a supported script: no k6 import (k6/http) and no http.get / http.post"
                     + " call with a k6 entry point was found.";
         }
+        if (ext.equals("xml")) {
+            return fileName + " is not recognised as a NeoLoad project resource: no user path, HTTP action or NeoLoad element found.";
+        }
+        if (ext.equals("c")) {
+            return fileName + " is not recognised as a LoadRunner script: no web_url / web_submit_data / web_custom_request call found.";
+        }
+        if (ext.equals("usr")) {
+            return fileName + " is not recognised as a LoadRunner project file (.usr): no [General] or [Actions] section found.";
+        }
         if (ext.equals("py")) {
             return fileName + " is not recognised as a Locust file: no 'from locust import ...' and no self.client.get / post call found.";
         }
-        if (ext.equals("java")) {
+        if (ext.equals("java") || ext.equals("scala") || ext.equals("kt") || ext.equals("kts")) {
             return fileName + " is not recognised as a Gatling simulation: no io.gatling import and no http(\"name\").get(...) request found.";
         }
         return fileName + ": this file type is not supported.";

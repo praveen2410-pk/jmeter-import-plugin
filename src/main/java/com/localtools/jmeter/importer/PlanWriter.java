@@ -14,6 +14,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.apache.jmeter.assertions.ResponseAssertion;
+import org.apache.jmeter.extractor.RegexExtractor;
 import org.apache.jmeter.assertions.gui.AssertionGui;
 import org.apache.jmeter.config.Arguments;
 import org.apache.jmeter.config.CSVDataSet;
@@ -376,6 +377,18 @@ public final class PlanWriter {
             a.setToEqualsType();
             a.addTestString(String.valueOf(r.expectedStatus));
             st.add(a);
+        }
+        for (String[] x : r.regexExtractors) {
+            RegexExtractor re = new RegexExtractor();
+            re.setName("Extract " + x[0]);
+            re.setRefName(x[0]);
+            re.setRegex(x[1]);
+            re.setTemplate("$1$");
+            re.setMatchNumber(x.length > 3 && x[3] != null && x[3].matches("-?\\d+") ? Integer.parseInt(x[3]) : 1);
+            re.setDefaultValue(x.length > 2 && x[2] != null ? x[2] : "NOT_FOUND");
+            re.setProperty(TestElement.TEST_CLASS, RegexExtractor.class.getName());
+            re.setProperty(TestElement.GUI_CLASS, "org.apache.jmeter.extractor.gui.RegexExtractorGui");
+            st.add(re);
         }
     }
 

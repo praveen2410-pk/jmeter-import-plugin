@@ -1,0 +1,30 @@
+CONVERSION REPORT
+=================
+
+Detected source tool(s): NeoLoad
+Source files:            1
+  - as-code.yaml [NeoLoad]: 2 request(s)
+
+Total HTTP requests found:        2
+Selected for import:              2
+Extracted without warnings:       2
+Converted with warnings:          0
+Unsupported / unconverted items:  0  (import-level)
+Other import-level notes:         1
+
+Hosts (1)
+  www.shop.io
+
+HTTP methods
+  GET: 1
+  POST: 1
+
+Warnings by kind
+  Other notes (1)
+    - [as-code.yaml] NeoLoad project files are proprietary: requests were found by matching common names (url / path, method, headers, parameters, server) and have not been verified against a NeoLoad schema - review every request.
+
+Endpoints
+  GET https://www.shop.io/
+  POST https://www.shop.io/api/items?page=1
+      headers: Content-Type
+      payload: {"a": "${userId}"}
