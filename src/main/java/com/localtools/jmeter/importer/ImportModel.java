@@ -57,7 +57,29 @@ public final class ImportModel {
     }
     public String rootPreScript;          // collection level Postman scripts
     public String rootTestScript;
+    /** External CSV/DAT parameter file (e.g. from a LoadRunner .prm file). Becomes a CSV Data Set Config. */
+    public static final class CsvParam {
+        public final String filename;
+        public final String variableNames;
+        public final String delimiter;
+        public final boolean ignoreFirstLine;
+        public final boolean recycle;
+        public final boolean stopThread;
+
+        public CsvParam(String filename, String variableNames, String delimiter,
+                boolean ignoreFirstLine, boolean recycle, boolean stopThread) {
+            this.filename = filename;
+            this.variableNames = variableNames;
+            this.delimiter = delimiter;
+            this.ignoreFirstLine = ignoreFirstLine;
+            this.recycle = recycle;
+            this.stopThread = stopThread;
+        }
+    }
+
     public final Map<String, String> variables = new LinkedHashMap<>();
+    /** External CSV Data Set Config definitions (from LoadRunner .prm table parameters). */
+    public final List<CsvParam> csvParams = new ArrayList<>();
     /** Import-level notes: unsupported constructs, options that were not converted, parse problems ... */
     public final List<String> warnings = new ArrayList<>();
     public final Node root = Node.folder("root");

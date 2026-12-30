@@ -94,11 +94,44 @@ final class LoadRunnerConverter {
             run.addUnit(f[1], text, f[0]);
             loaded++;
         }
+        // Load companion .prm parameter file when present
+        Map<String, String> general = ini.get("general");
+        String prmName = null;
+        if (general != null) {
+            for (Map.Entry<String, String> e : general.entrySet()) {
+                if (e.getKey().equalsIgnoreCase("ParameterFile")) {
+                    prmName = unquote(e.getValue());
+                    break;
+                }
+            }
+        }
+        if (prmName == null || prmName.isEmpty()) {
+            prmName = fileName.replaceAll("(?i)\\.usr$", "") + ".prm";
+            int slash = Math.max(prmName.lastIndexOf('/'), prmName.lastIndexOf('\\'));
+            if (slash >= 0) {
+                prmName = prmName.substring(slash + 1);
+            }
+        }
+        String prmText = resolver == null ? null : resolver.read(prmName);
+        if (prmText != null) {
+            run.loadPrm(prmName, prmText);
+        }
         if (loaded == 0) {
             m.warn("None of the action files of this LoadRunner project could be read.");
         }
         run.run();
         return m;
+    }
+
+    private static String unquote(String s) {
+        if (s == null) {
+            return "";
+        }
+        String t = s.trim();
+        if (t.length() >= 2 && t.startsWith("\"") && t.endsWith("\"")) {
+            return t.substring(1, t.length() - 1);
+        }
+        return t;
     }
 
     private static ImportModel base(String fileName) {
@@ -163,6 +196,8 @@ final class LoadRunnerConverter {
         final List<Cookie> cookies = new ArrayList<>();
         final List<String[]> users = new ArrayList<>();          // {hostport, user, pass}
         final List<String[]> pendingExtractors = new ArrayList<>();
+        final List<String[]> pendingJsonExtractors = new ArrayList<>();
+        final List<String[]> pendingXpathExtractors = new ArrayList<>();
         final List<String> pendingWarnings = new ArrayList<>();
         long pendingThink;
         int depth;
@@ -177,6 +212,99 @@ final class LoadRunnerConverter {
 
         ImportModel.Node cur() {
             return stack.get(stack.size() - 1);
+        }
+
+        void loadPrm(String prmName, String prmText) {
+            Map<String, Map<String, String>> ini = parseIni(prmText);
+            // Group table parameters by file so multiple columns become one CSV Data Set Config
+            Map<String, List<String>> tableVars = new LinkedHashMap<>();
+            Map<String, String> tableDelim = new HashMap<>();
+            Map<String, String> tableDisplayName = new HashMap<>();
+            Map<String, Boolean> tableIgnoreHeader = new HashMap<>();
+            Map<String, Boolean> tableRecycle = new HashMap<>();
+            Map<String, Boolean> tableStop = new HashMap<>();
+            for (Map.Entry<String, Map<String, String>> sec : ini.entrySet()) {
+                String key = sec.getKey();
+                if (!key.startsWith("parameter:")) {
+                    continue;
+                }
+                Map<String, String> props = sec.getValue();
+                String paramName = prop(props, "ParamName");
+                if (paramName.isEmpty()) {
+                    paramName = key.substring("parameter:".length()).trim();
+                }
+                if (paramName.isEmpty()) {
+                    continue;
+                }
+                String type = prop(props, "Type");
+                if (type.isEmpty() || type.equalsIgnoreCase("Table")) {
+                    String table = prop(props, "Table");
+                    if (table.isEmpty()) {
+                        model.warn(prmName + ": parameter ${" + paramName + "} has no Table file; add a CSV Data Set Config.");
+                        continue;
+                    }
+                    String tKey = table.toLowerCase(Locale.ROOT);
+                    tableDisplayName.putIfAbsent(tKey, table);
+                    tableVars.computeIfAbsent(tKey, k -> new ArrayList<String>()).add(paramName);
+                    definedParams.add(paramName);
+
+                    String delimRaw = prop(props, "Delimiter");
+                    String delim = ",";
+                    if (delimRaw.equalsIgnoreCase("Tab") || delimRaw.equals("\\t")) {
+                        delim = "\t";
+                    } else if (delimRaw.equalsIgnoreCase("Space")) {
+                        delim = " ";
+                    } else if (!delimRaw.isEmpty() && !delimRaw.equalsIgnoreCase("Comma")) {
+                        delim = delimRaw;
+                    }
+                    tableDelim.putIfAbsent(tKey, delim);
+
+                    String col = prop(props, "ColumnName");
+                    String startRow = prop(props, "StartRow");
+                    boolean hasHeader = !col.isEmpty() || startRow.matches("\\d+") && Integer.parseInt(startRow) >= 1;
+                    tableIgnoreHeader.putIfAbsent(tKey, hasHeader);
+
+                    String outOfRange = prop(props, "OutOfRangePolicy");
+                    boolean recycle = true;
+                    boolean stop = false;
+                    if (outOfRange.equalsIgnoreCase("AbortVuser")) {
+                        recycle = false;
+                        stop = true;
+                    } else if (outOfRange.equalsIgnoreCase("ContinueWithLast")) {
+                        recycle = false;
+                    }
+                    tableRecycle.putIfAbsent(tKey, recycle);
+                    tableStop.putIfAbsent(tKey, stop);
+
+                    String selectNext = prop(props, "SelectNextRow");
+                    if (selectNext.equalsIgnoreCase("Random") || selectNext.equalsIgnoreCase("Unique")) {
+                        model.warn(prmName + ": parameter ${" + paramName + "} uses SelectNextRow=" + selectNext
+                                + "; CSV Data Set Config reads sequentially (adjust sharing mode / randomize as needed).");
+                    }
+                } else {
+                    model.warn(prmName + ": parameter ${" + paramName + "} has type '" + type
+                            + "' which is not converted to CSV Data Set Config - configure it manually.");
+                }
+            }
+            for (Map.Entry<String, List<String>> e : tableVars.entrySet()) {
+                String tKey = e.getKey();
+                model.csvParams.add(new ImportModel.CsvParam(
+                        tableDisplayName.get(tKey),
+                        String.join(",", e.getValue()),
+                        tableDelim.get(tKey),
+                        Boolean.TRUE.equals(tableIgnoreHeader.get(tKey)),
+                        !Boolean.FALSE.equals(tableRecycle.get(tKey)),
+                        Boolean.TRUE.equals(tableStop.get(tKey))));
+            }
+        }
+
+        private static String prop(Map<String, String> props, String name) {
+            for (Map.Entry<String, String> e : props.entrySet()) {
+                if (e.getKey().equalsIgnoreCase(name)) {
+                    return unquote(e.getValue());
+                }
+            }
+            return "";
         }
 
         void addUnit(String fileName, String text, String action) {
@@ -627,19 +755,34 @@ final class LoadRunnerConverter {
                 return;
             }
             definedParams.add(name);
-            if (c.name.equals("web_reg_save_param_json") || c.name.equals("web_reg_save_param_xpath")) {
-                pendingWarnings.add("Correlation " + c.name + " for ${" + name + "} (line " + c.line + ") was not converted: add a "
-                        + (c.name.endsWith("json") ? "JSON" : "XPath") + " Extractor that produces ${" + name + "}.");
-                return;
-            }
             String ordinal = opt(o, "ordinal") != null ? opt(o, "ordinal") : opt(o, "ord");
+            String selectAll = opt(o, "selectall");
             String match = "1";
-            if (ordinal != null) {
+            if ("yes".equalsIgnoreCase(selectAll) || "true".equalsIgnoreCase(selectAll)) {
+                match = "-1";
+            } else if (ordinal != null) {
                 if (ordinal.matches("\\d+")) {
                     match = ordinal;
                 } else if (ordinal.equalsIgnoreCase("all")) {
-                    pendingWarnings.add("Correlation ${" + name + "}: Ordinal=All is not converted, the first match is used.");
+                    match = "-1";
                 }
+            }
+            if (c.name.equals("web_reg_save_param_json") || c.name.equals("web_reg_save_param_xpath")) {
+                String qs = opt(o, "querystring");
+                if (qs == null) {
+                    qs = opt(o, "query");
+                }
+                if (qs == null || qs.trim().isEmpty()) {
+                    pendingWarnings.add("Correlation " + c.name + " for ${" + name + "} (line " + c.line
+                            + ") has no QueryString and was not converted.");
+                    return;
+                }
+                if (c.name.endsWith("json")) {
+                    pendingJsonExtractors.add(new String[] {name, qs.trim(), "NOT_FOUND", match});
+                } else {
+                    pendingXpathExtractors.add(new String[] {name, qs.trim(), "NOT_FOUND", match});
+                }
+                return;
             }
             String search = opt(o, "search");
             if (search != null && search.toLowerCase(Locale.ROOT).startsWith("header")) {
@@ -982,6 +1125,14 @@ final class LoadRunnerConverter {
                 r.regexExtractors.add(x);
             }
             pendingExtractors.clear();
+            for (String[] x : pendingJsonExtractors) {
+                r.jsonExtractors.add(x);
+            }
+            pendingJsonExtractors.clear();
+            for (String[] x : pendingXpathExtractors) {
+                r.xpathExtractors.add(x);
+            }
+            pendingXpathExtractors.clear();
             for (String cn : contextNotes) {
                 r.warn("Request is " + cn + ".");
             }
@@ -1002,6 +1153,18 @@ final class LoadRunnerConverter {
                 if (!r.regexExtractors.isEmpty()) {
                     sb.append("\nCorrelation converted to Regular Expression Extractor(s):");
                     for (String[] x : r.regexExtractors) {
+                        sb.append(" ${").append(x[0]).append('}');
+                    }
+                }
+                if (!r.jsonExtractors.isEmpty()) {
+                    sb.append("\nCorrelation converted to JSON Extractor(s):");
+                    for (String[] x : r.jsonExtractors) {
+                        sb.append(" ${").append(x[0]).append('}');
+                    }
+                }
+                if (!r.xpathExtractors.isEmpty()) {
+                    sb.append("\nCorrelation converted to XPath2 Extractor(s):");
+                    for (String[] x : r.xpathExtractors) {
                         sb.append(" ${").append(x[0]).append('}');
                     }
                 }

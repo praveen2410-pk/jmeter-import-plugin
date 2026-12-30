@@ -8,6 +8,12 @@
     "vendor": "praveen2410-pk",
     "markerClass": "com.localtools.jmeter.importer.ImportCommand",
     "versions": {
+      "1.3.0": {
+        "changes": "New: LoadRunner .prm Table parameter files generate CSV Data Set Configs; JSON / XPath / Regex correlation extractors for LoadRunner (web_reg_save_param_json, web_reg_save_param_xpath, Ordinal=All), Gatling (jsonPath, xpath, regex with saveAs/find/findAll) and k6 (res.json()); Postman environment files inside ZIP archives are automatically applied to collections. GUI options aligned for GraphQL and CSV across all formats.",
+        "downloadUrl": "https://github.com/praveen2410-pk/jmeter-import-plugin/releases/download/v1.3.0/jmeter-import-plugin-1.3.0.jar",
+        "libs": {},
+        "depends": []
+      },
       "1.2.0": {
         "changes": "New: Gatling Scala and Kotlin (.scala, .kt, .kts), LoadRunner / VuGen (.c action files and .usr projects, web_url / web_submit_data / web_custom_request / web_rest, correlation to Regular Expression Extractors), NeoLoad project resources (XML / JSON / as-code YAML, best-effort), safe ZIP archive import with nested archives, and a Conversion report tab (also --report on the command line) with warnings grouped by kind. Existing Postman, HAR, OpenAPI, k6, Locust and Gatling Java import unchanged.",
         "downloadUrl": "https://github.com/praveen2410-pk/jmeter-import-plugin/releases/download/v1.2.0/jmeter-import-plugin-1.2.0.jar",

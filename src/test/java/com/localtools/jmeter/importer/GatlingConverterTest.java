@@ -147,8 +147,27 @@ public class GatlingConverterTest {
     }
 
     @Test
+    public void jsonXpathAndRegexChecksBecomeExtractors() {
+        ImportModel m = withBase(".exec(http(\"a\").get(\"/a\")"
+                + ".check(jsonPath(\"$.id\").find(1).saveAs(\"id\"))"
+                + ".check(xpath(\"//user/name\").saveAs(\"name\"))"
+                + ".check(regex(\"tok=([^&]+)\").findAll().saveAs(\"tok\")))");
+        Req r = m.requests().get(0).req;
+        assertEquals(1, r.jsonExtractors.size());
+        assertEquals("id", r.jsonExtractors.get(0)[0]);
+        assertEquals("$.id", r.jsonExtractors.get(0)[1]);
+        assertEquals("2", r.jsonExtractors.get(0)[3]);
+        assertEquals(1, r.xpathExtractors.size());
+        assertEquals("name", r.xpathExtractors.get(0)[0]);
+        assertEquals("//user/name", r.xpathExtractors.get(0)[1]);
+        assertEquals(1, r.regexExtractors.size());
+        assertEquals("tok", r.regexExtractors.get(0)[0]);
+        assertEquals("-1", r.regexExtractors.get(0)[3]);
+    }
+
+    @Test
     public void unsupportedCustomCodeIsReportedNotSilentlyDropped() {
-        ImportModel m = withBase(".exec(session -> session.set(\"x\", 1)).exec(http(\"a\").get(\"/a\").check(jsonPath(\"$.id\").saveAs(\"id\")))");
+        ImportModel m = withBase(".exec(session -> session.set(\"x\", 1)).exec(http(\"a\").get(\"/a\").check(css(\"a.link\").saveAs(\"href\")))");
         assertEquals(1, m.requests().size());
         assertFalse(m.warnings.isEmpty());
         assertFalse(m.requests().get(0).req.warnings.isEmpty());

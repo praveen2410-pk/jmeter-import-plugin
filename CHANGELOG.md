@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.3.0 - 2026-12-30
+
+Delivers **Phase 6** of the roadmap: LoadRunner `.prm` parameter files, JSON / XPath / Regex correlation extractors across LoadRunner, Gatling and k6, and Postman environments inside ZIP archives.
+
+### Added
+
+- **LoadRunner `.prm` parameter files:** companion `.prm` files (from `[General] ParameterFile=` or `<project>.prm`) are read next to `.usr` files and inside ZIP archives. `Table` parameters sharing the same data file are grouped into one JMeter `CSV Data Set Config` (delimiter, header row and out-of-range policy mapped). Non-`Table` parameter types (`Date/Time`, `Unique`, `Random`) and `SelectNextRow=Random|Unique` are reported with warnings.
+- **JSON / XPath / Regex correlation extractors:**
+  - **LoadRunner:** `web_reg_save_param_json` -> `JSON Extractor`, `web_reg_save_param_xpath` -> `XPath2 Extractor`, and `Ordinal=All` / `SelectAll=Yes` -> match number `-1`.
+  - **Gatling (Java, Scala, Kotlin):** `check(jsonPath(...).saveAs(...))` -> `JSON Extractor`, `check(xpath(...).saveAs(...))` -> `XPath2 Extractor`, `check(regex(...).saveAs(...))` -> `Regular Expression Extractor`, with `.find(n)` and `.findAll()` mapped to JMeter match numbers.
+  - **k6:** `res.json('path')` and chained property access (`const body = res.json(); const id = body.user.id`) attach a `JSON Extractor` to the producing HTTP request sampler.
+- **Postman environments in ZIP archives:** `.json` Postman environment files inside an archive are detected and applied to Postman collections in the same folder (or to a collection when a single environment exists in the archive).
+- **`PlanWriter`:** writes `JSONPostProcessor`, `XPath2Extractor`, and `CSVDataSet` elements from `Req.jsonExtractors`, `Req.xpathExtractors`, and `ImportModel.csvParams`.
+
+### Fixed
+
+- `ImportDialog`: enabled GraphQL sampler option for all request-based formats (`HAR`, `Postman`, `k6`, `Locust`, `Gatling`, `LoadRunner`, `NeoLoad`) and CSV Data Set Config option for all variable-producing formats; updated assertion and empty-state labels.
+- GitHub Actions `build.yml`: publish Maven packages to GitHub Packages on `refs/tags/v*` only so `main` pushes and tag pushes no longer collide with HTTP `409 Conflict`.
+
+### Tests
+
+- 117 unit and integration tests (5 new tests covering LoadRunner `.prm` and JSON/XPath extractors, Gatling extractors, k6 `res.json()` extractors, Postman environments in ZIP archives, and JMX serialization of `JSONPostProcessor`, `XPath2Extractor`, and `CSVDataSet`).
+
 ## 1.2.0 - 2026-12-21
 
 Completes the universal importer: Gatling Scala and Kotlin, LoadRunner / VuGen, NeoLoad, safe ZIP archive import and a conversion report.

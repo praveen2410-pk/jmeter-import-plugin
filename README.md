@@ -1,6 +1,6 @@
 # JMeter Script Importer (Postman, HAR, OpenAPI, k6, Locust, Gatling, LoadRunner, NeoLoad)
 
-[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.0-blue.svg)](CHANGELOG.md)
 [![JMeter](https://img.shields.io/badge/Apache%20JMeter-5.6.3-orange.svg)](https://jmeter.apache.org/)
 [![Java](https://img.shields.io/badge/Java-8%2B-red.svg)](https://adoptium.net/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Plugin ID** | `jmeter-postman-har-import` (unchanged since 1.0, so Plugins Manager updates keep working) |
-| **Latest version** | 1.2.0 |
+| **Latest version** | 1.3.0 |
 | **Requires** | JMeter 5.5+ (built against 5.6.3), Java 8+ |
 | **License** | Apache 2.0 |
 
@@ -42,7 +42,7 @@ The file type is detected from the extension **and** the content. Files that are
 | **ZIP archives** | Import a whole project archive; unsafe paths and zip bombs are rejected, nothing is written to disk |
 | **Host filter** | Untick hosts (analytics, CDNs, third parties) to drop all their requests at once |
 | **Field mapping** | Protocol, server name, port, path, method, query parameters, headers, body, authentication, cookies and think time go into the matching JMeter fields - the full URL is never put into the Path field |
-| **Correlation** | LoadRunner `web_reg_save_param*` boundaries become Regular Expression Extractors; other correlation is reported with the variable name to create |
+| **Correlation** | LoadRunner `web_reg_save_param*` (regex, JSON, XPath), Gatling `jsonPath` / `xpath` / `regex` `saveAs`, and k6 `res.json()` become Regular Expression, JSON and XPath2 Extractors; other correlation is reported with the variable name to create |
 | **Thread Group** | Threads, ramp-up and loop count set in the dialog |
 | **Base URL override** | Point every request at another environment, e.g. `https://staging.acme.io:8443/api` |
 | **Timers and pages** | HAR waiting time, k6 `sleep`, Locust `wait_time` / `time.sleep`, Gatling `pause`, LoadRunner `lr_think_time` and NeoLoad delays as Constant Timers; HAR pages, k6 / Gatling groups and LoadRunner / NeoLoad transactions as Transaction Controllers |
@@ -75,7 +75,8 @@ Scripts are **parsed, never executed**. Constants, template literals, `JSON.stri
 | `__ENV.NAME` | JMeter variable `${NAME}` in User Defined Variables |
 | `setup()` result passed to `default function (data)` | followed, `data.token` etc. resolve |
 | `Math.floor(Math.random() * N)`, `uuidv4()`, `encodeURIComponent(x)` | `${__Random(0,N-1)}`, `${__UUID()}`, `${__urlencode(x)}` |
-| `res.json(..)`, data files | kept as `${variable}` and reported as a warning on the request |
+| `res.json('path')`, `res.json().a.b` | JSON Extractor attached to the producing request, mapped to `${var}` |
+| data files | kept as `${variable}` and reported as a warning on the request |
 
 Example:
 
@@ -130,8 +131,9 @@ Scala (`s"..."`, `"""..."""` with `.stripMargin`, `=>` lambdas, `Map("a" -> "b")
 | `pause(n)`, `pause(min, max)`, `Duration.ofX` | Constant Timer on the next request (ranges use the average) |
 | `group(...).on(...)`, `repeat(n).on(...)` (n <= 20 unrolled) | Transaction folder, repeated requests |
 | `check(status().is(N))` | Response Code assertion |
+| `check(jsonPath/xpath/regex(...).saveAs("v"))` | JSON / XPath2 / Regular Expression Extractor (`.find(n)`, `.findAll()` supported) |
 
-**Limitations** (reported as warnings): `setUp(...)` load profiles, feeders (add a CSV Data Set Config), `saveAs` extractors, other checks, custom `exec(session -> ...)` code,
+**Limitations** (reported as warnings): `setUp(...)` load profiles, feeders (add a CSV Data Set Config), other checks, custom `exec(session -> ...)` code,
 `resources(...)`, `disableFollowRedirect` and conditional / loop constructs other than `repeat` (imported once, flagged) are not converted exactly.
 Samples: [`docs/samples/gatling`](docs/samples/gatling) (Java, Scala and Kotlin).
 
@@ -151,10 +153,12 @@ For a `.usr` file the plugin reads the action files listed in its `[Actions]` se
 | `{param}` in URLs, bodies and headers | `${param}` |
 | `lr_think_time(n)` | Constant Timer on the next request |
 | `lr_start_transaction` / `lr_end_transaction` | Transaction folder |
-| `web_reg_save_param("p", "LB=", "RB=", "Ord=")`, `_ex`, `_regexp` | **Regular Expression Extractor** that stores `${p}` |
+| `web_reg_save_param("p", "LB=", "RB=", "Ord=")`, `_ex`, `_regexp` | **Regular Expression Extractor** that stores `${p}` (`Ord=All` -> `-1`) |
+| `web_reg_save_param_json` / `_xpath` | **JSON Extractor** / **XPath2 Extractor** that stores `${p}` |
+| `.prm` Table parameters (next to `.usr` or in ZIP) | **CSV Data Set Config** (columns grouped per Table file) |
 | `EXTRARES` resources | extra GET requests (flagged) |
 
-**Limitations** (reported as warnings): Web (HTTP/HTML) protocol only; the `.prm` parameter file is not read (parameters stay `${name}` and are listed so you can define them with a CSV Data Set Config); `web_reg_save_param_json` / `_xpath` and `web_reg_find` are not converted; `web_link`, `web_image` and `web_submit_form` have no URL in the script and are not converted; URLs or bodies built with C string functions are not evaluated; `if` / `for` / `while` / `switch` blocks are imported as written and flagged.
+**Limitations** (reported as warnings): Web (HTTP/HTML) protocol only; non-Table `.prm` parameter types (`Date/Time`, `Unique`, `Random`) are reported, not converted; `web_reg_find` is not converted; `web_link`, `web_image` and `web_submit_form` have no URL in the script and are not converted; URLs or bodies built with C string functions are not evaluated; `if` / `for` / `while` / `switch` blocks are imported as written and flagged.
 Samples: [`docs/samples/loadrunner`](docs/samples/loadrunner).
 
 ## NeoLoad (since 1.2.0, best effort)
@@ -181,8 +185,9 @@ Samples: [`docs/samples/neoload`](docs/samples/neoload).
 Add a `.zip` file (or a `.nlp` that is a ZIP) like any other file. Every supported script, project file and API definition inside is converted and shown in its own folder named after its path inside the archive, so one archive can mix k6, Locust, Gatling, LoadRunner, NeoLoad, HAR, Postman and OpenAPI files.
 
 - **Safe by design:** the archive is read in memory and **nothing is extracted to disk**. Entry names with `..`, absolute paths, drive letters or NUL characters are rejected and reported. Limits: 5,000 entries, 20 MB per entry, 100 MB in total, 3 levels of nested archives, and a compression-ratio check against zip bombs.
-- A LoadRunner `.usr` inside the archive uses its own action files (they are not imported twice).
-- Files that are not scripts or API definitions (images, text, `package.json`, Postman environments) are ignored and counted; files that look like scripts but are not recognised are listed as skipped; the **File type** setting restricts which tool is imported.
+- A LoadRunner `.usr` inside the archive uses its own action files and `.prm` parameter file (they are not imported twice).
+- Postman environment JSON files inside the archive are automatically applied to Postman collections in the same folder (or to a collection when the archive contains a single environment).
+- Files that are not scripts or API definitions (images, text, `package.json`) are ignored and counted; files that look like scripts but are not recognised are listed as skipped; the **File type** setting restricts which tool is imported.
 - An archive without any supported content gives a message that names what was found instead of failing silently.
 
 Sample: [`docs/samples/zip`](docs/samples/zip).
@@ -250,7 +255,7 @@ Sample inputs and generated plans are in [`docs/samples`](docs/samples).
 | Auth | `Authorization` or API key header / query parameter |
 | Recorded waiting time, `sleep`, `wait_time`, `pause`, `lr_think_time`, NeoLoad delay | Constant Timer on the sampler |
 | Recorded, documented or checked status | Response Assertion (Response Code, equals) |
-| LoadRunner correlation with boundaries | Regular Expression Extractor under the next request |
+| LoadRunner / Gatling / k6 correlation | Regular Expression / JSON / XPath2 Extractor under the producing request |
 | Anything that could not be converted exactly | A warning (table, tooltip, import notes, sampler comment) |
 
 Postman dynamic variables mapped: `$guid`, `$randomUUID`, `$timestamp`, `$randomInt`.
@@ -260,7 +265,7 @@ A `{{baseUrl}}` that holds a full URL (`https://host:port/path`) is split into p
 
 **GraphQL:** a POST with a JSON body containing a GraphQL `query` (from HAR, Postman or a script) uses JMeter's *GraphQL HTTP Request* sampler (JMeter 5.5+) and is named with the operation, e.g. `POST /graphql [GetUser]`.
 
-**Not converted (yet):** cookies stored in HAR files, OAuth2 token fetching, file uploads (flagged, the file must be selected in the sampler), automatic correlation beyond LoadRunner boundary-based `web_reg_save_param*` extractors.
+**Not converted (yet):** cookies stored in HAR files, OAuth2 token fetching, file uploads (flagged, the file must be selected in the sampler), automatic correlation beyond LoadRunner `web_reg_save_param*`, Gatling `jsonPath` / `xpath` / `regex` `saveAs`, and k6 `res.json()`.
 For OpenAPI, optional query parameters are only added when they have an example or default value, and request bodies are generated sample data you should review.
 
 ### Conversion warnings
@@ -293,7 +298,7 @@ cd jmeter-import-plugin
 mvn clean package
 ```
 
-Output: `target/jmeter-import-plugin-1.2.0.jar` (Gson and SnakeYAML are shaded and relocated, so they never clash with JMeter libraries). The 112 unit and integration tests run as part of the build (the JMX XML checks need `-Djmeter.home=<JMeter folder>` and are skipped otherwise).
+Output: `target/jmeter-import-plugin-1.3.0.jar` (Gson and SnakeYAML are shaded and relocated, so they never clash with JMeter libraries). The 117 unit and integration tests run as part of the build (the JMX XML checks need `-Djmeter.home=<JMeter folder>` and are skipped otherwise).
 
 To target another JMeter version: `mvn clean package -Djmeter.version=5.6.3`
 
@@ -330,7 +335,7 @@ Offline build machine? Run `mvn dependency:go-offline` once on a connected machi
 │   ├── ScriptConverter.java     # Postman JS -> Groovy for JSR223
 │   ├── GraphQl.java             # GraphQL request detection
 │   └── Cli.java                 # headless converter
-├── src/test/                    # 112 unit and integration tests + sample resources
+├── src/test/                    # 117 unit and integration tests + sample resources
 ├── docs/samples/                # example inputs, generated plans and reports for every format
 ├── plugin-repo/jmeter-import-plugin.json   # Plugins Manager descriptor
 ├── .github/workflows/build.yml  # CI build, tests, release jar
@@ -349,13 +354,14 @@ All converters fill the same neutral model (`ImportModel` / `Req`); there is a s
 | Phase 3 | Gatling (Scala / Kotlin) and LoadRunner / VuGen (`.c`, `.usr`) | Released in 1.2.0 |
 | Phase 4 | NeoLoad (`.nlp` / XML / JSON projects) and safe ZIP archive import | Released in 1.2.0 (NeoLoad is best effort) |
 | Phase 5 | Conversion summary and warning report in the preview dialog | Released in 1.2.0 |
+| Phase 6 | LoadRunner `.prm` CSV Data Set Configs, JSON / XPath / Regex correlation extractors (LoadRunner, Gatling, k6), Postman environments in ZIP archives | Released in 1.3.0 |
 
-Ideas for later releases: reading LoadRunner `.prm` parameter files and generating CSV Data Set Configs, JSON / XPath extractors for correlation (`web_reg_save_param_json`, Gatling `jsonPath(...).saveAs`, k6 `res.json()`), more NeoLoad project layouts as real samples become available, and Postman environments inside archives.
+Ideas for later releases: more NeoLoad project layouts as real samples become available, non-Table LoadRunner parameter generators, and Postman dynamic correlation / OAuth2 token fetching.
 
 ## Releasing a new version
 
 1. Update `<version>` in `pom.xml`, add the version to `plugin-repo/jmeter-import-plugin.json`, and update `CHANGELOG.md` and `RELEASE_NOTES.md`.
-2. Commit, then tag: `git tag v1.2.0 && git push origin v1.2.0` (use the new version number for later releases).
+2. Commit, then tag: `git tag v1.3.0 && git push origin v1.3.0` (use the new version number for later releases).
 3. GitHub Actions builds and tests the jar and attaches it to the GitHub Release with `RELEASE_NOTES.md` as the description.
 
 The version in the descriptor must match the jar's real version, otherwise Plugins Manager shows an empty details page.

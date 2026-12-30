@@ -15,6 +15,8 @@ import java.util.regex.Pattern;
 
 import org.apache.jmeter.assertions.ResponseAssertion;
 import org.apache.jmeter.extractor.RegexExtractor;
+import org.apache.jmeter.extractor.XPath2Extractor;
+import org.apache.jmeter.extractor.json.jsonpath.JSONPostProcessor;
 import org.apache.jmeter.assertions.gui.AssertionGui;
 import org.apache.jmeter.config.Arguments;
 import org.apache.jmeter.config.CSVDataSet;
@@ -150,6 +152,11 @@ public final class PlanWriter {
             cm.setProperty(TestElement.TEST_CLASS, CookieManager.class.getName());
             cm.setProperty(TestElement.GUI_CLASS, CookiePanel.class.getName());
             planTree.add(cm);
+        }
+        for (ImportModel m : models) {
+            for (ImportModel.CsvParam cp : m.csvParams) {
+                planTree.add(csvParamDataSet(cp));
+            }
         }
 
         LoopController loop = new LoopController();
@@ -390,6 +397,28 @@ public final class PlanWriter {
             re.setProperty(TestElement.GUI_CLASS, "org.apache.jmeter.extractor.gui.RegexExtractorGui");
             st.add(re);
         }
+        for (String[] x : r.jsonExtractors) {
+            JSONPostProcessor je = new JSONPostProcessor();
+            je.setName("Extract " + x[0] + " (JSON)");
+            je.setRefNames(x[0]);
+            je.setJsonPathExpressions(x[1]);
+            je.setDefaultValues(x.length > 2 && x[2] != null ? x[2] : "NOT_FOUND");
+            je.setMatchNumbers(x.length > 3 && x[3] != null && x[3].matches("-?\\d+") ? x[3] : "1");
+            je.setProperty(TestElement.TEST_CLASS, JSONPostProcessor.class.getName());
+            je.setProperty(TestElement.GUI_CLASS, "org.apache.jmeter.extractor.json.jsonpath.gui.JSONPostProcessorGui");
+            st.add(je);
+        }
+        for (String[] x : r.xpathExtractors) {
+            XPath2Extractor xe = new XPath2Extractor();
+            xe.setName("Extract " + x[0] + " (XPath)");
+            xe.setRefName(x[0]);
+            xe.setXPathQuery(x[1]);
+            xe.setDefaultValue(x.length > 2 && x[2] != null ? x[2] : "NOT_FOUND");
+            xe.setMatchNumber(x.length > 3 && x[3] != null && x[3].matches("-?\\d+") ? Integer.parseInt(x[3]) : 1);
+            xe.setProperty(TestElement.TEST_CLASS, XPath2Extractor.class.getName());
+            xe.setProperty(TestElement.GUI_CLASS, "org.apache.jmeter.extractor.gui.XPath2ExtractorGui");
+            st.add(xe);
+        }
     }
 
     // ---------- GraphQL ----------
@@ -512,6 +541,23 @@ public final class PlanWriter {
         csv.setProperty("quotedData", true);
         csv.setProperty("recycle", true);
         csv.setProperty("stopThread", false);
+        csv.setProperty("shareMode", "shareMode.all");
+        return csv;
+    }
+
+    private CSVDataSet csvParamDataSet(ImportModel.CsvParam cp) {
+        CSVDataSet csv = new CSVDataSet();
+        csv.setName("CSV Data Set Config (" + cp.filename + ")");
+        csv.setProperty(TestElement.TEST_CLASS, CSVDataSet.class.getName());
+        csv.setProperty(TestElement.GUI_CLASS, TestBeanGUI.class.getName());
+        csv.setProperty("filename", cp.filename);
+        csv.setProperty("fileEncoding", "UTF-8");
+        csv.setProperty("variableNames", cp.variableNames);
+        csv.setProperty("ignoreFirstLine", cp.ignoreFirstLine);
+        csv.setProperty("delimiter", cp.delimiter);
+        csv.setProperty("quotedData", true);
+        csv.setProperty("recycle", cp.recycle);
+        csv.setProperty("stopThread", cp.stopThread);
         csv.setProperty("shareMode", "shareMode.all");
         return csv;
     }

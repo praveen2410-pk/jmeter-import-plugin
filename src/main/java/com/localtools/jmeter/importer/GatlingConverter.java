@@ -1187,9 +1187,38 @@ final class GatlingConverter {
                 return;
             }
             String saved = null;
+            String match = "1";
+            boolean hasTransform = false;
             for (DslParser.E el : els) {
-                if (el instanceof DslParser.Call && ((DslParser.Call) el).name.equals("saveAs") && !((DslParser.Call) el).args.isEmpty()) {
-                    saved = str(((DslParser.Call) el).args.get(0), 0);
+                if (el instanceof DslParser.Call) {
+                    DslParser.Call ec = (DslParser.Call) el;
+                    if (ec.name.equals("saveAs") && !ec.args.isEmpty()) {
+                        saved = str(ec.args.get(0), 0);
+                    } else if (ec.name.equals("find") && ec.args.size() == 1 && ec.args.get(0) instanceof DslParser.Numb) {
+                        match = String.valueOf(((int) ((DslParser.Numb) ec.args.get(0)).v) + 1);
+                    } else if (ec.name.equals("findAll")) {
+                        match = "-1";
+                    } else if (ec.name.equals("transform") || ec.name.equals("transformOption")) {
+                        hasTransform = true;
+                    }
+                }
+            }
+            if (saved != null && !hasTransform && root instanceof DslParser.Call && !((DslParser.Call) root).args.isEmpty()) {
+                String expr = str(((DslParser.Call) root).args.get(0), 0);
+                if (expr != null && !expr.isEmpty()) {
+                    if (rootName.equals("jsonPath")) {
+                        r.jsonExtractors.add(new String[] {saved, expr, "NOT_FOUND", match});
+                        return;
+                    }
+                    if (rootName.equals("xpath")) {
+                        r.xpathExtractors.add(new String[] {saved, expr, "NOT_FOUND", match});
+                        return;
+                    }
+                    if (rootName.equals("regex")) {
+                        String rx = expr.contains("(") ? expr : "(" + expr + ")";
+                        r.regexExtractors.add(new String[] {saved, rx, "NOT_FOUND", match});
+                        return;
+                    }
                 }
             }
             if (saved != null) {
@@ -1254,6 +1283,24 @@ final class GatlingConverter {
                 StringBuilder sb = new StringBuilder("Imported from Gatling simulation ").append(file);
                 if (r.sourceLine > 0) {
                     sb.append(", line ").append(r.sourceLine);
+                }
+                if (!r.jsonExtractors.isEmpty()) {
+                    sb.append("\nCorrelation converted to JSON Extractor(s):");
+                    for (String[] x : r.jsonExtractors) {
+                        sb.append(" ${").append(x[0]).append('}');
+                    }
+                }
+                if (!r.xpathExtractors.isEmpty()) {
+                    sb.append("\nCorrelation converted to XPath2 Extractor(s):");
+                    for (String[] x : r.xpathExtractors) {
+                        sb.append(" ${").append(x[0]).append('}');
+                    }
+                }
+                if (!r.regexExtractors.isEmpty()) {
+                    sb.append("\nCorrelation converted to Regular Expression Extractor(s):");
+                    for (String[] x : r.regexExtractors) {
+                        sb.append(" ${").append(x[0]).append('}');
+                    }
                 }
                 if (!r.warnings.isEmpty()) {
                     sb.append("\nWARNINGS:");

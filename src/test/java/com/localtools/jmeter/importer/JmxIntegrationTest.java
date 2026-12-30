@@ -159,6 +159,37 @@ public class JmxIntegrationTest {
     }
 
     @Test
+    public void jsonXpathExtractorsAndCsvDataSetAreInPlanTree() throws Exception {
+        ImportModel m = new ImportModel();
+        m.planName = "Correlation Test";
+        m.csvParams.add(new ImportModel.CsvParam("users.dat", "user,pass", ",", true, true, false));
+        Req r = new Req();
+        r.name = "POST /login";
+        r.method = "POST";
+        r.url = "https://api.example.com/login";
+        r.body = "{\"u\":\"${user}\"}";
+        r.jsonExtractors.add(new String[] {"token", "$.access_token", "NOT_FOUND", "1"});
+        r.xpathExtractors.add(new String[] {"userId", "//user/id", "NOT_FOUND", "1"});
+        m.root.children.add(ImportModel.Node.request(r));
+        HashTree tree = build(m);
+        List<org.apache.jmeter.extractor.json.jsonpath.JSONPostProcessor> json = new ArrayList<>();
+        List<org.apache.jmeter.extractor.XPath2Extractor> xpath = new ArrayList<>();
+        List<org.apache.jmeter.config.CSVDataSet> csv = new ArrayList<>();
+        collect(tree, org.apache.jmeter.extractor.json.jsonpath.JSONPostProcessor.class, json);
+        collect(tree, org.apache.jmeter.extractor.XPath2Extractor.class, xpath);
+        collect(tree, org.apache.jmeter.config.CSVDataSet.class, csv);
+        assertEquals(1, json.size());
+        assertEquals("token", json.get(0).getRefNames());
+        assertEquals("$.access_token", json.get(0).getJsonPathExpressions());
+        assertEquals(1, xpath.size());
+        assertEquals("userId", xpath.get(0).getRefName());
+        assertEquals("//user/id", xpath.get(0).getXPathQuery());
+        assertEquals(1, csv.size());
+        assertEquals("users.dat", csv.get(0).getPropertyAsString("filename"));
+        assertEquals("user,pass", csv.get(0).getPropertyAsString("variableNames"));
+    }
+
+    @Test
     public void generatedPlanLoadsBackIntoJMeter() throws Exception {
         String home = System.getProperty("jmeter.home");
         Assume.assumeTrue("jmeter.home is not set; skipping", home != null && new File(home, "bin/jmeter.properties").isFile());

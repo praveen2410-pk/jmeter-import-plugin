@@ -237,6 +237,19 @@ public class ZipImporterTest {
     }
 
     @Test
+    public void postmanEnvironmentInsideArchiveIsAppliedToCollection() throws Exception {
+        Map<String, byte[]> e = new LinkedHashMap<>();
+        e.put("api/col.json", b("{\"info\":{\"name\":\"c\"},\"variable\":[{\"key\":\"baseUrl\",\"value\":\"http://old.io\"}],"
+                + "\"item\":[{\"name\":\"r\",\"request\":{\"method\":\"GET\",\"url\":\"{{baseUrl}}/items\"}}]}"));
+        e.put("api/prod.postman_environment.json", b("{\"name\":\"prod\",\"values\":[{\"key\":\"baseUrl\",\"value\":\"https://prod.io\",\"enabled\":true},"
+                + "{\"key\":\"disabled\",\"value\":\"no\",\"enabled\":false}]}"));
+        ImportModel m = Importer.load(write("pm.zip", zip(e)), Importer.Type.AUTO, null);
+        assertEquals(1, m.requests().size());
+        assertEquals("https://prod.io", m.variables.get("baseUrl"));
+        assertFalse(m.variables.containsKey("disabled"));
+    }
+
+    @Test
     public void nlpThatIsAZipIsOpenedLikeAnArchive() throws Exception {
         Map<String, byte[]> e = new LinkedHashMap<>();
         e.put("config/repository.xml", b("<nl-project><servers><http-server uid=\"s\" host=\"n.io\" scheme=\"https\"/></servers><user-paths>"
