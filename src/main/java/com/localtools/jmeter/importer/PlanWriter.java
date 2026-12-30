@@ -54,6 +54,8 @@ import org.apache.jorphan.collections.ListedHashTree;
 public final class PlanWriter {
 
     private static final Pattern BASE_VALUE = Pattern.compile("^([A-Za-z][A-Za-z0-9+.-]*)://([^/:?#]+)(?::(\\d+))?(/[^?#]*)?$");
+    private static final java.util.Set<String> UNSAFE_HEADERS = new java.util.HashSet<>(
+            java.util.Arrays.asList("host", "content-length", "connection"));
 
     private final ImportOptions o;
     private final Map<String, String> variables = new LinkedHashMap<>();
@@ -153,9 +155,13 @@ public final class PlanWriter {
             cm.setProperty(TestElement.GUI_CLASS, CookiePanel.class.getName());
             planTree.add(cm);
         }
+        java.util.Set<String> seenCsv = new java.util.HashSet<>();
         for (ImportModel m : models) {
             for (ImportModel.CsvParam cp : m.csvParams) {
-                planTree.add(csvParamDataSet(cp));
+                String key = cp.filename.toLowerCase(java.util.Locale.ROOT) + "\0" + cp.variableNames;
+                if (seenCsv.add(key)) {
+                    planTree.add(csvParamDataSet(cp));
+                }
             }
         }
 
@@ -178,6 +184,8 @@ public final class PlanWriter {
         tg.setSamplerController(loop);
         tg.setProperty(TestElement.TEST_CLASS, ThreadGroup.class.getName());
         tg.setProperty(TestElement.GUI_CLASS, ThreadGroupGui.class.getName());
+        tg.setProperty("ThreadGroup.on_sample_error", "continue");
+        tg.setProperty("ThreadGroup.same_user_on_next_iteration", true);
         HashTree tgTree = planTree.add(tg);
 
         if (o.scripts && (o.scriptsPre || o.scriptsTest) && anyScript(models)) {
@@ -318,6 +326,7 @@ public final class PlanWriter {
 
         String path = e[3].isEmpty() ? "/" : e[3];
         if (hasBody) {
+            s.setContentEncoding("UTF-8");
             if (!qs.isEmpty()) {
                 StringBuilder sb = new StringBuilder(path).append('?');
                 for (int i = 0; i < qs.size(); i++) {
@@ -344,15 +353,31 @@ public final class PlanWriter {
         }
         s.setPath(path);
 
-        List<String[]> headers = new ArrayList<>(r.headers);
+        List<String[]> headers = new ArrayList<>();
         boolean hasCt = false;
-        for (String[] h : headers) {
-            if ("content-type".equalsIgnoreCase(h[0])) {
+        for (String[] h : r.headers) {
+            String hn = h[0] == null ? "" : h[0].trim();
+            if (hn.isEmpty() || hn.startsWith(":") || UNSAFE_HEADERS.contains(hn.toLowerCase(java.util.Locale.ROOT))) {
+                continue;
+            }
+            if ("content-type".equalsIgnoreCase(hn)) {
                 hasCt = true;
             }
+            headers.add(h);
         }
-        if (!hasCt && r.body != null && !r.body.isEmpty() && r.contentType != null) {
-            headers.add(new String[] {"Content-Type", r.contentType});
+        if (!hasCt && r.body != null && !r.body.isEmpty()) {
+            String ct = r.contentType;
+            if (ct == null || ct.isEmpty()) {
+                String trimmed = r.body.trim();
+                if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+                    ct = "application/json";
+                } else if (trimmed.startsWith("<?xml") || trimmed.startsWith("<")) {
+                    ct = "application/xml";
+                }
+            }
+            if (ct != null && !ct.isEmpty()) {
+                headers.add(new String[] {"Content-Type", ct});
+            }
         }
 
         HashTree st = parent.add(s);
@@ -385,6 +410,20 @@ public final class PlanWriter {
             a.addTestString(String.valueOf(r.expectedStatus));
             st.add(a);
         }
+        for (String[] ta : r.textAssertions) {
+            ResponseAssertion a = new ResponseAssertion();
+            boolean neg = ta.length > 1 && "not_contains".equals(ta[1]);
+            a.setName((neg ? "Not contains " : "Contains ") + (ta[0].length() > 30 ? ta[0].substring(0, 27) + "..." : ta[0]));
+            a.setProperty(TestElement.TEST_CLASS, ResponseAssertion.class.getName());
+            a.setProperty(TestElement.GUI_CLASS, AssertionGui.class.getName());
+            a.setTestFieldResponseData();
+            a.setToSubstringType();
+            if (neg) {
+                a.setToNotType();
+            }
+            a.addTestString(ta[0]);
+            st.add(a);
+        }
         for (String[] x : r.regexExtractors) {
             RegexExtractor re = new RegexExtractor();
             re.setName("Extract " + x[0]);
@@ -393,6 +432,14 @@ public final class PlanWriter {
             re.setTemplate("$1$");
             re.setMatchNumber(x.length > 3 && x[3] != null && x[3].matches("-?\\d+") ? Integer.parseInt(x[3]) : 1);
             re.setDefaultValue(x.length > 2 && x[2] != null ? x[2] : "NOT_FOUND");
+            if (x.length > 4 && x[4] != null) {
+                switch (x[4]) {
+                    case "headers": re.setUseField(RegexExtractor.USE_HDRS); break;
+                    case "code": re.setUseField(RegexExtractor.USE_CODE); break;
+                    case "url": re.setUseField(RegexExtractor.USE_URL); break;
+                    default: re.setUseField(RegexExtractor.USE_BODY); break;
+                }
+            }
             re.setProperty(TestElement.TEST_CLASS, RegexExtractor.class.getName());
             re.setProperty(TestElement.GUI_CLASS, "org.apache.jmeter.extractor.gui.RegexExtractorGui");
             st.add(re);

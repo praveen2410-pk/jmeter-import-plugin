@@ -9,7 +9,7 @@
     "markerClass": "com.localtools.jmeter.importer.ImportCommand",
     "versions": {
       "1.3.0": {
-        "changes": "New: LoadRunner .prm Table parameter files generate CSV Data Set Configs; JSON / XPath / Regex correlation extractors for LoadRunner (web_reg_save_param_json, web_reg_save_param_xpath, Ordinal=All), Gatling (jsonPath, xpath, regex with saveAs/find/findAll) and k6 (res.json()); Postman environment files inside ZIP archives are automatically applied to collections. GUI options aligned for GraphQL and CSV across all formats.",
+        "changes": "New: LoadRunner .prm Table parameter files generate CSV Data Set Configs; JSON / XPath / Regex / header correlation extractors for LoadRunner, Gatling (Java/Scala/Kotlin), k6 (including destructuring) and Locust; Gatling CSV/TSV/SSV/PSV feeders and substring assertions; LoadRunner web_reg_find text assertions; Postman environments inside ZIP archives applied automatically. Direct-run JMX hardening: unsafe headers stripped, UTF-8 encoding, auto Content-Type for JSON/XML, deduplicated CSV configs, OpenAPI 3.1 schema guards, Postman JS destructuring to Groovy, thread-safe NeoLoad parser.",
         "downloadUrl": "https://github.com/praveen2410-pk/jmeter-import-plugin/releases/download/v1.3.0/jmeter-import-plugin-1.3.0.jar",
         "libs": {},
         "depends": []

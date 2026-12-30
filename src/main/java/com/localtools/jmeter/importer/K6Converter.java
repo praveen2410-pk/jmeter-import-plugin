@@ -446,12 +446,37 @@ final class K6Converter {
                     }
                 }
                 if (part == null) {
-                    Val u = Val.dyn("${" + sanitizeName(name) + "}", false);
-                    u.autoName = false;
-                    u.notes.addAll(v.notes);
-                    u.notes.add("`" + name + "` (destructured from `" + shorten(d.init == null ? name : d.init.text)
-                            + "`) is only known at run time - mapped to ${" + sanitizeName(name) + "}.");
-                    part = u;
+                    if (v.k == Val.K.DYN && v.resp != null && v.jsonPath != null) {
+                        String jp = name.matches("[A-Za-z_][A-Za-z0-9_]*")
+                                ? v.jsonPath + "." + name
+                                : v.jsonPath + "['" + name.replace("'", "\\'") + "']";
+                        String varName = sanitizeName(name);
+                        boolean dup = false;
+                        for (String[] ex : v.resp.jsonExtractors) {
+                            if (ex[0].equals(varName) && ex[1].equals(jp)) {
+                                dup = true;
+                                break;
+                            }
+                        }
+                        if (!dup) {
+                            v.resp.jsonExtractors.add(new String[] {varName, jp, "NOT_FOUND", "1"});
+                        }
+                        Val u = Val.dyn("${" + varName + "}", false);
+                        u.autoName = false;
+                        u.resp = v.resp;
+                        u.jsonPath = jp;
+                        u.notes.addAll(v.notes);
+                        u.notes.add("`" + name + "` (destructured from `" + shorten(d.init == null ? name : d.init.text)
+                                + "`) mapped to ${" + varName + "} (JSON Extractor `" + jp + "` added to " + v.resp.name + ").");
+                        part = u;
+                    } else {
+                        Val u = Val.dyn("${" + sanitizeName(name) + "}", false);
+                        u.autoName = false;
+                        u.notes.addAll(v.notes);
+                        u.notes.add("`" + name + "` (destructured from `" + shorten(d.init == null ? name : d.init.text)
+                                + "`) is only known at run time - mapped to ${" + sanitizeName(name) + "}.");
+                        part = u;
+                    }
                 }
                 env.set(name, part);
             }

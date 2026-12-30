@@ -65,7 +65,8 @@ public final class HarConverter {
 
             JsonObject post = obj(req, "postData");
             if (post != null) {
-                String mime = str(post, "mimeType", "").toLowerCase();
+                String rawMime = str(post, "mimeType", "");
+                String mime = rawMime.toLowerCase();
                 boolean hasParams = post.has("params") && post.get("params").isJsonArray()
                         && post.getAsJsonArray("params").size() > 0;
                 if (hasParams && (mime.startsWith("application/x-www-form-urlencoded")
@@ -73,10 +74,35 @@ public final class HarConverter {
                     r.multipart = mime.startsWith("multipart/form-data");
                     for (JsonElement pe : post.getAsJsonArray("params")) {
                         JsonObject p = pe.getAsJsonObject();
-                        r.form.add(new String[] {str(p, "name", ""), str(p, "value", "")});
+                        String pname = str(p, "name", "");
+                        String pval = str(p, "value", "");
+                        String uploadName = str(p, "fileName", "");
+                        if (!uploadName.isEmpty()) {
+                            r.multipart = true;
+                            r.warn("File upload field '" + pname + "' (" + uploadName + "): select the file in the sampler's Files Upload tab.");
+                            if (pval.isEmpty()) {
+                                pval = uploadName;
+                            }
+                        }
+                        r.form.add(new String[] {pname, pval});
                     }
                 } else {
                     r.body = str(post, "text", "");
+                    if (!rawMime.isEmpty()) {
+                        int semi = rawMime.indexOf(';');
+                        r.contentType = (semi > 0 ? rawMime.substring(0, semi) : rawMime).trim();
+                    }
+                }
+            }
+            if (r.url.indexOf('?') < 0 && req.has("queryString") && req.get("queryString").isJsonArray()) {
+                for (JsonElement qe : req.getAsJsonArray("queryString")) {
+                    if (qe.isJsonObject()) {
+                        JsonObject q = qe.getAsJsonObject();
+                        String qn = str(q, "name", "");
+                        if (!qn.isEmpty()) {
+                            r.query.add(new String[] {qn, str(q, "value", "")});
+                        }
+                    }
                 }
             }
 

@@ -77,13 +77,15 @@ public final class OpenApiConverter {
     private String baseUrl() {
         if (v3) {
             JsonArray servers = root.has("servers") && root.get("servers").isJsonArray() ? root.getAsJsonArray("servers") : null;
-            if (servers != null && servers.size() > 0) {
+            if (servers != null && servers.size() > 0 && servers.get(0).isJsonObject()) {
                 JsonObject s = servers.get(0).getAsJsonObject();
                 String url = str(s, "url", "");
                 JsonObject vars = obj(s, "variables");
                 if (vars != null) {
                     for (Map.Entry<String, JsonElement> e : vars.entrySet()) {
-                        url = url.replace("{" + e.getKey() + "}", str(e.getValue().getAsJsonObject(), "default", ""));
+                        if (e.getValue().isJsonObject()) {
+                            url = url.replace("{" + e.getKey() + "}", str(e.getValue().getAsJsonObject(), "default", ""));
+                        }
                     }
                 }
                 if (url.contains("://")) {
@@ -223,7 +225,9 @@ public final class OpenApiConverter {
             JsonObject props = obj(schema, "properties");
             if (props != null) {
                 for (Map.Entry<String, JsonElement> e : props.entrySet()) {
-                    r.form.add(new String[] {e.getKey(), asText(sample(e.getValue().getAsJsonObject(), 1))});
+                    if (e.getValue().isJsonObject()) {
+                        r.form.add(new String[] {e.getKey(), asText(sample(e.getValue().getAsJsonObject(), 1))});
+                    }
                 }
             }
             return;
@@ -329,6 +333,9 @@ public final class OpenApiConverter {
         if (schema.has("allOf") && schema.get("allOf").isJsonArray()) {
             JsonObject merged = new JsonObject();
             for (JsonElement part : schema.getAsJsonArray("allOf")) {
+                if (!part.isJsonObject()) {
+                    continue;
+                }
                 JsonElement s = sample(part.getAsJsonObject(), depth + 1);
                 if (s.isJsonObject()) {
                     for (Map.Entry<String, JsonElement> e : s.getAsJsonObject().entrySet()) {
@@ -339,7 +346,8 @@ public final class OpenApiConverter {
             return merged;
         }
         for (String k : new String[] {"oneOf", "anyOf"}) {
-            if (schema.has(k) && schema.get(k).isJsonArray() && schema.getAsJsonArray(k).size() > 0) {
+            if (schema.has(k) && schema.get(k).isJsonArray() && schema.getAsJsonArray(k).size() > 0
+                    && schema.getAsJsonArray(k).get(0).isJsonObject()) {
                 return sample(schema.getAsJsonArray(k).get(0).getAsJsonObject(), depth + 1);
             }
         }

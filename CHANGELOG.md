@@ -19,9 +19,17 @@ Delivers **Phase 6** of the roadmap: LoadRunner `.prm` parameter files, JSON / X
 - `ImportDialog`: enabled GraphQL sampler option for all request-based formats (`HAR`, `Postman`, `k6`, `Locust`, `Gatling`, `LoadRunner`, `NeoLoad`) and CSV Data Set Config option for all variable-producing formats; updated assertion and empty-state labels.
 - GitHub Actions `build.yml`: publish Maven packages to GitHub Packages on `refs/tags/v*` only so `main` pushes and tag pushes no longer collide with HTTP `409 Conflict`.
 
+### Direct-run JMX hardening
+
+- **`PlanWriter`:** strips unsafe transport/pseudo headers (`:authority`, `:method`, `:path`, `:scheme`, `Host`, `Content-Length`, `Connection`) across all formats; sets UTF-8 `contentEncoding` on samplers with a body; infers `Content-Type: application/json` or `application/xml` when missing; deduplicates `CSVDataSet` entries; supports `RegexExtractor` field scopes (`headers`, `code`, `url`, `body`); emits `ResponseAssertion` for body text checks (`contains` / `not_contains`); sets `ThreadGroup.on_sample_error=continue` and `same_user_on_next_iteration=true`.
+- **LoadRunner:** `web_reg_find` (`Text=` / `Text/IC=`, `Fail=Found` / `NotFound`) -> `ResponseAssertion`; `Search=Headers` -> `RegexExtractor.USE_HDRS`; `LB/IC=` / `RB/IC=` -> `(?i)`; `web_concurrent_start` / `web_concurrent_end` handled with sequential note; trailing `ITEMDATA` entry preserved if `ENDITEM` precedes `EXTRARES`; Windows backslashes normalized in `.prm` `Table=` paths.
+- **Gatling:** `feed(csv/tsv/ssv/psv(...))` -> `CSVDataSet` (`.circular()` / `.queue()` mapped); `header(...).saveAs`, `headerRegex(...).saveAs`, `bodyString().saveAs` -> `RegexExtractor` (header scope where applicable); `substring(...)` / `.notExists()` -> `ResponseAssertion`.
+- **k6 & Locust:** k6 object destructuring (`const { token, id } = res.json()`) and Locust `resp.json()['key']` / `resp.json().get('key')` emit `JSONPostProcessor` extractors on the producing request.
+- **HAR, OpenAPI, Postman, NeoLoad:** HAR preserves `postData.mimeType` as `Content-Type`, merges missing `queryString` params, and flags multipart `fileName` uploads; OpenAPI guards OpenAPI 3.1 boolean schemas; `ScriptConverter` translates JS object destructuring (`const { a, b } = expr`) to valid Groovy; `NeoLoadConverter` node counter made thread-safe.
+
 ### Tests
 
-- 117 unit and integration tests (5 new tests covering LoadRunner `.prm` and JSON/XPath extractors, Gatling extractors, k6 `res.json()` extractors, Postman environments in ZIP archives, and JMX serialization of `JSONPostProcessor`, `XPath2Extractor`, and `CSVDataSet`).
+- 127 unit and integration tests (0 skipped when run with `-Djmeter.home=<JMeter folder>`), including [ComplexConversionTest.java](src/test/java/com/localtools/jmeter/importer/ComplexConversionTest.java) performing full multi-tool ZIP save/load round-trips against Apache JMeter 5.6.3.
 
 ## 1.2.0 - 2026-12-21
 

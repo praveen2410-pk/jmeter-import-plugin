@@ -17,6 +17,13 @@ Delivers **Phase 6** of the roadmap: LoadRunner `.prm` parameter files, JSON / X
 ### Postman environments inside ZIP archives
 * Postman environment JSON files inside an archive are automatically detected and applied to Postman collections in the same folder (or to collections when a single archive-wide environment is present).
 
+### Direct-run JMX hardening
+* **Header & encoding hygiene:** strips unsafe headers (`Host`, `Content-Length`, `Connection`, HTTP/2 `:...` pseudo-headers) across all formats, sets UTF-8 `contentEncoding` on body requests, infers `Content-Type` for JSON/XML payloads when omitted, deduplicates `CSVDataSet` entries, and sets `ThreadGroup.on_sample_error=continue` / `same_user_on_next_iteration=true`.
+* **LoadRunner:** `web_reg_find` becomes `ResponseAssertion` (`contains` / `not_contains`); `Search=Headers` extracts from response headers (`USE_HDRS`); `LB/IC`/`RB/IC` adds `(?i)`; `web_concurrent_*` noted as sequential; `.prm` backslashes normalized.
+* **Gatling:** `feed(csv/tsv/ssv/psv(...))` becomes `CSVDataSet`; `header` / `headerRegex` / `bodyString` `saveAs` extractors and `substring()` assertions converted.
+* **k6 & Locust:** k6 object destructuring (`const { token } = res.json()`) and Locust `resp.json()['key']` / `.get('key')` emit `JSON Extractor` elements.
+* **HAR / OpenAPI / Postman / NeoLoad:** HAR `mimeType` -> `Content-Type`, missing `queryString` merged, multipart `fileName` flagged; OpenAPI 3.1 boolean schema guards; Postman JS destructuring -> valid Groovy; thread-safe NeoLoad parser.
+
 ### Fixes
 * **Import dialog:** enabled GraphQL sampler option for all request-based formats and CSV Data Set Config option for all variable-producing formats; updated assertion and empty-state labels.
 * **CI workflow:** publish Maven packages to GitHub Packages on `refs/tags/v*` only to prevent HTTP `409 Conflict` when pushing `main` and a release tag together.

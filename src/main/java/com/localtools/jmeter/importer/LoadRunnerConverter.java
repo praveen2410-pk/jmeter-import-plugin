@@ -198,6 +198,7 @@ final class LoadRunnerConverter {
         final List<String[]> pendingExtractors = new ArrayList<>();
         final List<String[]> pendingJsonExtractors = new ArrayList<>();
         final List<String[]> pendingXpathExtractors = new ArrayList<>();
+        final List<String[]> pendingTextAssertions = new ArrayList<>();
         final List<String> pendingWarnings = new ArrayList<>();
         long pendingThink;
         int depth;
@@ -238,7 +239,7 @@ final class LoadRunnerConverter {
                 }
                 String type = prop(props, "Type");
                 if (type.isEmpty() || type.equalsIgnoreCase("Table")) {
-                    String table = prop(props, "Table");
+                    String table = prop(props, "Table").replace('\\', '/');
                     if (table.isEmpty()) {
                         model.warn(prmName + ": parameter ${" + paramName + "} has no Table file; add a CSV Data Set Config.");
                         continue;
@@ -615,8 +616,26 @@ final class LoadRunnerConverter {
                 case "web_reg_find": {
                     List<String> w = new ArrayList<>();
                     List<String[]> o = options(c, 0, w);
-                    pendingWarnings.add("Text check web_reg_find(Text=" + shorten(opt(o, "text") == null ? "" : opt(o, "text"))
-                            + ") on line " + c.line + " was not converted to a Response Assertion.");
+                    String txt = opt(o, "text");
+                    if (txt == null) {
+                        for (String[] kv : o) {
+                            if (kv[0].startsWith("text/")) {
+                                txt = kv[1];
+                                break;
+                            }
+                        }
+                    }
+                    if (txt != null && !txt.isEmpty()) {
+                        String fail = opt(o, "fail");
+                        String mode = "found".equalsIgnoreCase(fail) ? "not_contains" : "contains";
+                        pendingTextAssertions.add(new String[] {txt, mode});
+                    } else {
+                        pendingWarnings.add("Text check web_reg_find(...) on line " + c.line + " has no Text= and was not converted.");
+                    }
+                    return;
+                }
+                case "web_concurrent_start": case "web_concurrent_end": {
+                    pendingWarnings.add(n + "() on line " + c.line + ": JMeter executes the enclosed requests sequentially.");
                     return;
                 }
                 case "lr_think_time": {
@@ -785,8 +804,12 @@ final class LoadRunnerConverter {
                 return;
             }
             String search = opt(o, "search");
-            if (search != null && search.toLowerCase(Locale.ROOT).startsWith("header")) {
-                pendingWarnings.add("Correlation ${" + name + "} searches the response headers; the extractor searches the body - check it.");
+            String useField = null;
+            if (search != null) {
+                String sl = search.toLowerCase(Locale.ROOT);
+                if (sl.startsWith("header")) {
+                    useField = "headers";
+                }
             }
             String regex;
             String re = opt(o, "regexp");
@@ -795,23 +818,28 @@ final class LoadRunnerConverter {
             } else {
                 String lb = null;
                 String rb = null;
+                boolean ic = false;
                 for (String[] kv : o) {
                     if (kv[0].equals("lb") || kv[0].startsWith("lb/")) {
                         lb = kv[1];
+                        ic |= kv[0].toLowerCase(Locale.ROOT).contains("/ic");
                     } else if (kv[0].equals("rb") || kv[0].startsWith("rb/")) {
                         rb = kv[1];
+                        ic |= kv[0].toLowerCase(Locale.ROOT).contains("/ic");
                     }
                 }
                 if (lb == null && rb == null) {
                     pendingWarnings.add("Correlation ${" + name + "} (line " + c.line + ") has no boundaries and was not converted.");
                     return;
                 }
-                regex = quote(lb == null ? "" : unparam(lb)) + "(.*?)" + quote(rb == null ? "" : unparam(rb));
+                regex = (ic ? "(?i)" : "") + quote(lb == null ? "" : unparam(lb)) + "(.*?)" + quote(rb == null ? "" : unparam(rb));
                 if (rb == null) {
-                    regex = quote(unparam(lb)) + "(.*)";
+                    regex = (ic ? "(?i)" : "") + quote(unparam(lb)) + "(.*)";
                 }
             }
-            pendingExtractors.add(new String[] {name, regex, "NOT_FOUND", match});
+            pendingExtractors.add(useField == null
+                    ? new String[] {name, regex, "NOT_FOUND", match}
+                    : new String[] {name, regex, "NOT_FOUND", match, useField});
         }
 
         /** Boundaries may contain {param} references: keep them as JMeter variables (they are resolved before the regex runs). */
@@ -975,6 +1003,12 @@ final class LoadRunnerConverter {
                         items = true;
                         break;
                     case "#EXTRARES":
+                        if (items && name != null) {
+                            addField(r, name, value == null ? "" : value, file);
+                            name = null;
+                            value = null;
+                            file = false;
+                        }
                         items = false;
                         extra = true;
                         break;
@@ -1133,6 +1167,10 @@ final class LoadRunnerConverter {
                 r.xpathExtractors.add(x);
             }
             pendingXpathExtractors.clear();
+            for (String[] ta : pendingTextAssertions) {
+                r.textAssertions.add(ta);
+            }
+            pendingTextAssertions.clear();
             for (String cn : contextNotes) {
                 r.warn("Request is " + cn + ".");
             }

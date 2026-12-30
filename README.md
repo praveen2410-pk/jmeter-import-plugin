@@ -42,11 +42,11 @@ The file type is detected from the extension **and** the content. Files that are
 | **ZIP archives** | Import a whole project archive; unsafe paths and zip bombs are rejected, nothing is written to disk |
 | **Host filter** | Untick hosts (analytics, CDNs, third parties) to drop all their requests at once |
 | **Field mapping** | Protocol, server name, port, path, method, query parameters, headers, body, authentication, cookies and think time go into the matching JMeter fields - the full URL is never put into the Path field |
-| **Correlation** | LoadRunner `web_reg_save_param*` (regex, JSON, XPath), Gatling `jsonPath` / `xpath` / `regex` `saveAs`, and k6 `res.json()` become Regular Expression, JSON and XPath2 Extractors; other correlation is reported with the variable name to create |
+| **Correlation** | LoadRunner `web_reg_save_param*` (regex, JSON, XPath, `Search=Headers`, `LB/IC`), Gatling `jsonPath` / `xpath` / `regex` / `header` / `headerRegex` / `bodyString` `saveAs`, k6 `res.json()` (including destructuring), and Locust `resp.json()` become Regular Expression, JSON and XPath2 Extractors; other correlation is reported with the variable name to create |
 | **Thread Group** | Threads, ramp-up and loop count set in the dialog |
 | **Base URL override** | Point every request at another environment, e.g. `https://staging.acme.io:8443/api` |
 | **Timers and pages** | HAR waiting time, k6 `sleep`, Locust `wait_time` / `time.sleep`, Gatling `pause`, LoadRunner `lr_think_time` and NeoLoad delays as Constant Timers; HAR pages, k6 / Gatling groups and LoadRunner / NeoLoad transactions as Transaction Controllers |
-| **Assertions** | Response Code assertions from HAR status, Postman `status` tests, OpenAPI 2xx responses, k6 `check`, Locust `catch_response` and Gatling `check(status().is(N))` |
+| **Assertions** | Response Code assertions from HAR status, Postman `status` tests, OpenAPI 2xx responses, k6 `check`, Locust `catch_response` and Gatling `check(status().is(N))`; Response Data text assertions from LoadRunner `web_reg_find` and Gatling `substring()` |
 | **Variables** | `{{var}}`, `__ENV.X`, `#{var}` and run-time values become `${var}`; optional `${host}` variables; optional CSV Data Set Config instead of User Defined Variables |
 | **Postman extras** | Environment file import, Bearer / Basic / API key (header or query) / OAuth2, folder auth inheritance, dynamic variables, scripts as JSR223 |
 | **OpenAPI extras** | `$ref` resolution, sample request bodies, path / query / header / form parameters, servers and variables, tags as folders, security schemes |
@@ -131,7 +131,9 @@ Scala (`s"..."`, `"""..."""` with `.stripMargin`, `=>` lambdas, `Map("a" -> "b")
 | `pause(n)`, `pause(min, max)`, `Duration.ofX` | Constant Timer on the next request (ranges use the average) |
 | `group(...).on(...)`, `repeat(n).on(...)` (n <= 20 unrolled) | Transaction folder, repeated requests |
 | `check(status().is(N))` | Response Code assertion |
-| `check(jsonPath/xpath/regex(...).saveAs("v"))` | JSON / XPath2 / Regular Expression Extractor (`.find(n)`, `.findAll()` supported) |
+| `check(jsonPath/xpath/regex/header/headerRegex/bodyString(...).saveAs("v"))` | JSON / XPath2 / Regular Expression Extractor (`.find(n)`, `.findAll()`, header scope supported) |
+| `check(substring("..."))` (`.notExists()` supported) | Response Data text assertion |
+| `feed(csv/tsv/ssv/psv("file"))` | **CSV Data Set Config** (`.circular()` / `.queue()` mapped) |
 
 **Limitations** (reported as warnings): `setUp(...)` load profiles, feeders (add a CSV Data Set Config), other checks, custom `exec(session -> ...)` code,
 `resources(...)`, `disableFollowRedirect` and conditional / loop constructs other than `repeat` (imported once, flagged) are not converted exactly.
@@ -298,7 +300,7 @@ cd jmeter-import-plugin
 mvn clean package
 ```
 
-Output: `target/jmeter-import-plugin-1.3.0.jar` (Gson and SnakeYAML are shaded and relocated, so they never clash with JMeter libraries). The 117 unit and integration tests run as part of the build (the JMX XML checks need `-Djmeter.home=<JMeter folder>` and are skipped otherwise).
+Output: `target/jmeter-import-plugin-1.3.0.jar` (Gson and SnakeYAML are shaded and relocated, so they never clash with JMeter libraries). The 127 unit and integration tests run as part of the build (the JMX XML checks need `-Djmeter.home=<JMeter folder>` and are skipped otherwise).
 
 To target another JMeter version: `mvn clean package -Djmeter.version=5.6.3`
 
@@ -335,7 +337,7 @@ Offline build machine? Run `mvn dependency:go-offline` once on a connected machi
 │   ├── ScriptConverter.java     # Postman JS -> Groovy for JSR223
 │   ├── GraphQl.java             # GraphQL request detection
 │   └── Cli.java                 # headless converter
-├── src/test/                    # 117 unit and integration tests + sample resources
+├── src/test/                    # 127 unit and integration tests + sample resources
 ├── docs/samples/                # example inputs, generated plans and reports for every format
 ├── plugin-repo/jmeter-import-plugin.json   # Plugins Manager descriptor
 ├── .github/workflows/build.yml  # CI build, tests, release jar

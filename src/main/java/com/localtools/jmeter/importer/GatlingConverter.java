@@ -690,6 +690,9 @@ final class GatlingConverter {
                         model.warn("pace(...) on line " + c.line + " was not converted.");
                         break;
                     case "feed":
+                        if (!c.args.isEmpty() && convertFeeder(c.args.get(0))) {
+                            break;
+                        }
                         model.warn("Feeder `" + shorten(c.args.isEmpty() ? "" : c.args.get(0).text) + "` (line " + c.line
                                 + ") was not converted: add a CSV Data Set Config whose variable names match the feeder columns"
                                 + " - the requests keep their ${...} references.");
@@ -1160,6 +1163,47 @@ final class GatlingConverter {
             }
         }
 
+        boolean convertFeeder(DslParser.E arg) {
+            List<DslParser.E> els = flatten(arg);
+            if (els.isEmpty() || !(els.get(0) instanceof DslParser.Call)) {
+                return false;
+            }
+            DslParser.Call root = (DslParser.Call) els.get(0);
+            String delim;
+            switch (root.name) {
+                case "csv": delim = ","; break;
+                case "tsv": delim = "\t"; break;
+                case "ssv": delim = ";"; break;
+                case "psv": delim = "|"; break;
+                default: return false;
+            }
+            if (root.args.isEmpty()) {
+                return false;
+            }
+            String file = str(root.args.get(0), 0);
+            if (file == null || file.isEmpty()) {
+                return false;
+            }
+            boolean recycle = true;
+            boolean stopThread = false;
+            for (int i = 1; i < els.size(); i++) {
+                if (els.get(i) instanceof DslParser.Call) {
+                    String m = ((DslParser.Call) els.get(i)).name;
+                    if (m.equals("queue")) {
+                        recycle = false;
+                        stopThread = true;
+                    } else if (m.equals("circular")) {
+                        recycle = true;
+                        stopThread = false;
+                    } else if (m.equals("random") || m.equals("shuffle")) {
+                        model.warn("Feeder `" + file + "` uses ." + m + "(); CSV Data Set Config reads sequentially.");
+                    }
+                }
+            }
+            model.csvParams.add(new ImportModel.CsvParam(file, "", delim, true, recycle, stopThread));
+            return true;
+        }
+
         void check(Req r, DslParser.E ch, Set<Integer> codes) {
             List<DslParser.E> els = flatten(ch);
             DslParser.E root = els.get(0);
@@ -1219,6 +1263,37 @@ final class GatlingConverter {
                         r.regexExtractors.add(new String[] {saved, rx, "NOT_FOUND", match});
                         return;
                     }
+                    if (rootName.equals("header")) {
+                        String rx = Pattern.quote(expr) + ":\\s*([^\\r\\n]+)";
+                        r.regexExtractors.add(new String[] {saved, "(?i)" + rx, "NOT_FOUND", match, "headers"});
+                        return;
+                    }
+                    if (rootName.equals("headerRegex") && ((DslParser.Call) root).args.size() >= 2) {
+                        String hname = expr;
+                        String pat = str(((DslParser.Call) root).args.get(1), 0);
+                        if (pat != null && !pat.isEmpty()) {
+                            String grp = pat.contains("(") ? pat : "(" + pat + ")";
+                            r.regexExtractors.add(new String[] {saved, "(?i)" + Pattern.quote(hname) + ":\\s*" + grp, "NOT_FOUND", match, "headers"});
+                            return;
+                        }
+                    }
+                }
+            }
+            if (saved != null && !hasTransform && rootName.equals("bodyString")) {
+                r.regexExtractors.add(new String[] {saved, "(?s)(.*)", "NOT_FOUND", "1"});
+                return;
+            }
+            if (rootName.equals("substring") && root instanceof DslParser.Call && !((DslParser.Call) root).args.isEmpty() && saved == null) {
+                String sub = str(((DslParser.Call) root).args.get(0), 0);
+                if (sub != null && !sub.isEmpty()) {
+                    boolean neg = false;
+                    for (DslParser.E el : els) {
+                        if (el instanceof DslParser.Call && ((DslParser.Call) el).name.equals("notExists")) {
+                            neg = true;
+                        }
+                    }
+                    r.textAssertions.add(new String[] {sub, neg ? "not_contains" : "contains"});
+                    return;
                 }
             }
             if (saved != null) {
