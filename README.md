@@ -45,7 +45,7 @@ The file type is detected from the extension **and** the content. Files that are
 | **Correlation** | LoadRunner `web_reg_save_param*` boundaries become Regular Expression Extractors; other correlation is reported with the variable name to create |
 | **Thread Group** | Threads, ramp-up and loop count set in the dialog |
 | **Base URL override** | Point every request at another environment, e.g. `https://staging.acme.io:8443/api` |
-| **Timers and pages** | HAR waiting time, k6 `sleep`, Locust `wait_time` / `time.sleep` and Gatling `pause` as Constant Timers; HAR pages and k6 groups / Gatling groups as Transaction Controllers |
+| **Timers and pages** | HAR waiting time, k6 `sleep`, Locust `wait_time` / `time.sleep`, Gatling `pause`, LoadRunner `lr_think_time` and NeoLoad delays as Constant Timers; HAR pages, k6 / Gatling groups and LoadRunner / NeoLoad transactions as Transaction Controllers |
 | **Assertions** | Response Code assertions from HAR status, Postman `status` tests, OpenAPI 2xx responses, k6 `check`, Locust `catch_response` and Gatling `check(status().is(N))` |
 | **Variables** | `{{var}}`, `__ENV.X`, `#{var}` and run-time values become `${var}`; optional `${host}` variables; optional CSV Data Set Config instead of User Defined Variables |
 | **Postman extras** | Environment file import, Bearer / Basic / API key (header or query) / OAuth2, folder auth inheritance, dynamic variables, scripts as JSR223 |
@@ -220,7 +220,7 @@ Open **Options > Plugins Manager > Available Plugins**, search for *Script Impor
 
 ## Usage
 
-1. **Tools > Import Script / Collection...**
+1. **Tools > Import Script / Collection (HAR, Postman, OpenAPI, k6, Locust, Gatling, LoadRunner, NeoLoad)...**
 2. **Add file(s)...** and, for Postman, optionally a **Postman environment** file. The requests appear in the table. Use **Remove selected** (or the Delete key) to drop one file, **Clear all** to drop everything.
 3. Read the **Import notes** pop-up, the **Warnings** column (hover a row for details) and the **Conversion report** tab. Untick requests or hosts you do not want.
 4. On the **Options** tab set threads, base URL and the extras you need. Only the options that apply to the loaded file types are shown.
@@ -243,12 +243,12 @@ Sample inputs and generated plans are in [`docs/samples`](docs/samples).
 | Collection / API / HAR / script name | Test Plan name |
 | Variables, environments, path parameters, `__ENV`, run-time values | User Defined Variables (or CSV Data Set Config) and `${...}` references |
 | Folders / tags / classes / scenarios | Simple Controllers (nested) |
-| HAR pages, k6 / Gatling groups | Transaction Controllers |
+| HAR pages, k6 / Gatling groups, LoadRunner / NeoLoad transactions | Transaction Controllers |
 | Requests | HTTP Request samplers (method, protocol, host, port, path, query) |
 | Headers | HTTP Header Manager per sampler |
 | Body: raw / urlencoded / form-data / GraphQL / JSON schema / JSON from scripts | Body Data / parameters / multipart |
 | Auth | `Authorization` or API key header / query parameter |
-| Recorded waiting time, `sleep`, `wait_time`, `pause` | Constant Timer on the sampler |
+| Recorded waiting time, `sleep`, `wait_time`, `pause`, `lr_think_time`, NeoLoad delay | Constant Timer on the sampler |
 | Recorded, documented or checked status | Response Assertion (Response Code, equals) |
 | LoadRunner correlation with boundaries | Regular Expression Extractor under the next request |
 | Anything that could not be converted exactly | A warning (table, tooltip, import notes, sampler comment) |
@@ -260,7 +260,7 @@ A `{{baseUrl}}` that holds a full URL (`https://host:port/path`) is split into p
 
 **GraphQL:** a POST with a JSON body containing a GraphQL `query` (from HAR, Postman or a script) uses JMeter's *GraphQL HTTP Request* sampler (JMeter 5.5+) and is named with the operation, e.g. `POST /graphql [GetUser]`.
 
-**Not converted (yet):** cookies stored in HAR files, OAuth2 token fetching, file uploads (flagged, the file must be selected in the sampler), automatic correlation (extractors).
+**Not converted (yet):** cookies stored in HAR files, OAuth2 token fetching, file uploads (flagged, the file must be selected in the sampler), automatic correlation beyond LoadRunner boundary-based `web_reg_save_param*` extractors.
 For OpenAPI, optional query parameters are only added when they have an example or default value, and request bodies are generated sample data you should review.
 
 ### Conversion warnings
@@ -281,7 +281,7 @@ java -Djmeter.home=$JMETER_HOME \
      --threads 10 --loops 5 --assertions --defaults --cookies
 ```
 
-Options: `--type postman|har|openapi|k6|locust|gatling|loadrunner|neoload`, `--report <file|->`, `--base-url`, `--exclude-host`, `--timers`, `--skip-static`, `--no-pages`, `--host-var`, `--csv`, `--ramp-up`, `--scripts`, `--no-graphql`. Multiple input files are merged into one plan. On Windows use `;` as the classpath separator.
+Options: `--type postman|har|openapi|k6|locust|gatling|loadrunner|neoload`, `-o` / `--out <file>`, `--env <file>`, `--report <file|->`, `--threads <N>`, `--ramp-up <S>`, `--loops <N>`, `--base-url <URL>`, `--exclude-host <host>`, `--timers`, `--cookies`, `--defaults`, `--assertions`, `--skip-static`, `--no-pages`, `--host-var`, `--csv`, `--scripts`, `--no-graphql`. Multiple input files are merged into one plan. On Windows use `;` as the classpath separator.
 
 ## Build from source
 

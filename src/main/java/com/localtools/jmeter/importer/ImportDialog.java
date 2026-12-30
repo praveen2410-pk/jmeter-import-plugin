@@ -88,7 +88,7 @@ public final class ImportDialog extends JDialog {
     private final JCheckBox cookies = new JCheckBox("Add HTTP Cookie Manager");
     private final JCheckBox defaults = new JCheckBox("Add HTTP Request Defaults (first host)");
     private final JCheckBox assertions = new JCheckBox(
-            "Add Response Code assertions (recorded HAR status / Postman status test / documented OpenAPI 2xx)");
+            "Add Response Code assertions (HAR / Postman / OpenAPI / k6 / Locust / Gatling)");
     private final JCheckBox hostVar = new JCheckBox("Use ${host} variables instead of hard-coded host names");
 
     private final JCheckBox timers = new JCheckBox("Add recorded waiting time as Constant Timers");
@@ -199,8 +199,10 @@ public final class ImportDialog extends JDialog {
         groups.add(new Group(EnumSet.of(Importer.Type.HAR, Importer.Type.K6, Importer.Type.LOCUST, Importer.Type.GATLING,
                 Importer.Type.LOADRUNNER, Importer.Type.NEOLOAD), timers, skipStatic, pages));
         groups.add(new Group(EnumSet.of(Importer.Type.POSTMAN), scripts, scriptsPre, scriptsTest));
-        groups.add(new Group(EnumSet.of(Importer.Type.HAR, Importer.Type.POSTMAN), graphql));
-        groups.add(new Group(EnumSet.of(Importer.Type.POSTMAN, Importer.Type.OPENAPI), csv));
+        groups.add(new Group(EnumSet.of(Importer.Type.HAR, Importer.Type.POSTMAN, Importer.Type.K6, Importer.Type.LOCUST,
+                Importer.Type.GATLING, Importer.Type.LOADRUNNER, Importer.Type.NEOLOAD), graphql));
+        groups.add(new Group(EnumSet.of(Importer.Type.POSTMAN, Importer.Type.OPENAPI, Importer.Type.K6, Importer.Type.LOCUST,
+                Importer.Type.LOADRUNNER, Importer.Type.NEOLOAD), csv));
         scripts.addActionListener(e -> syncScriptBoxes());
         syncScriptBoxes();
 
@@ -662,7 +664,7 @@ public final class ImportDialog extends JDialog {
         optionsBody.removeAll();
 
         JLabel info = new JLabel(active.isEmpty()
-                ? "Add files on tab 1 to see the options for their type (HAR, Postman, OpenAPI)."
+                ? "Add files on tab 1 to see the options for their type (HAR, Postman, OpenAPI, k6, Locust, Gatling, LoadRunner, NeoLoad)."
                 : "Showing options for: " + describe(active));
         info.setAlignmentX(Component.LEFT_ALIGNMENT);
         optionsBody.add(info);
