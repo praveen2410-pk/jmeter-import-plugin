@@ -19,6 +19,7 @@ final class ScriptConverter {
         String s = js.replace("\r\n", "\n");
         s = templates(s);
         s = s.replaceAll("\\b(?:const|let|var)\\s+", "def ");
+        s = destructure(s);
         s = s.replaceAll("for\\s*\\(\\s*def\\s+(\\w+)\\s+of\\s+", "for (def $1 : ");
         s = s.replace("JSON.parse(", "new groovy.json.JsonSlurper().parseText(");
         s = s.replace("JSON.stringify(", "groovy.json.JsonOutput.toJson(");
@@ -60,6 +61,29 @@ final class ScriptConverter {
         sb.append("/* ===== Original Postman script =====\n")
           .append(js.replace("*/", "* /"))
           .append("\n===== */\n");
+        return sb.toString();
+    }
+
+    private static final Pattern DESTRUCTURE = Pattern.compile("(?m)^([ \\t]*)def\\s*\\{\\s*([A-Za-z0-9_,\\s]+?)\\s*}\\s*=\\s*([^;\\n]+);?");
+
+    private static String destructure(String s) {
+        Matcher m = DESTRUCTURE.matcher(s);
+        StringBuffer sb = new StringBuffer();
+        int idx = 0;
+        while (m.find()) {
+            String indent = m.group(1);
+            String tmp = "_d" + (idx++);
+            StringBuilder rep = new StringBuilder();
+            rep.append(indent).append("def ").append(tmp).append(" = ").append(m.group(3).trim());
+            for (String raw : m.group(2).split(",")) {
+                String name = raw.trim();
+                if (!name.isEmpty()) {
+                    rep.append('\n').append(indent).append("def ").append(name).append(" = ").append(tmp).append("?.").append(name);
+                }
+            }
+            m.appendReplacement(sb, Matcher.quoteReplacement(rep.toString()));
+        }
+        m.appendTail(sb);
         return sb.toString();
     }
 

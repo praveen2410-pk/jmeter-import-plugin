@@ -735,9 +735,30 @@ final class LocustConverter {
 
         Val nameIfUnknown(Val v, String name) {
             if (v.k == Val.K.DYN && v.autoName) {
-                Val r = Val.dyn("${" + sanitize(name) + "}", v.quoted);
+                String varName = sanitize(name);
+                if (v.resp != null && v.jsonPath != null && !v.jsonPath.equals("$")) {
+                    boolean dup = false;
+                    for (String[] ex : v.resp.jsonExtractors) {
+                        if (ex[0].equals(varName) && ex[1].equals(v.jsonPath)) {
+                            dup = true;
+                            break;
+                        }
+                    }
+                    if (!dup) {
+                        v.resp.jsonExtractors.add(new String[] {varName, v.jsonPath, "NOT_FOUND", "1"});
+                    }
+                    Val r = Val.dyn("${" + varName + "}", v.quoted);
+                    r.resp = v.resp;
+                    r.jsonPath = v.jsonPath;
+                    r.notes.add("`" + name + "` = `" + shorten(v.origin) + "` mapped to ${" + varName
+                            + "} (JSON Extractor `" + v.jsonPath + "` added to " + v.resp.name + ").");
+                    return r;
+                }
+                Val r = Val.dyn("${" + varName + "}", v.quoted);
+                r.resp = v.resp;
+                r.jsonPath = v.jsonPath;
                 r.notes.add("`" + name + "` = `" + shorten(v.origin) + "` is computed at run time - mapped to ${"
-                        + sanitize(name) + "}; create it with an extractor, CSV Data Set or User Defined Variable.");
+                        + varName + "}; create it with an extractor, CSV Data Set or User Defined Variable.");
                 return r;
             }
             return v;
@@ -1043,6 +1064,16 @@ final class LocustConverter {
                 }
             }
             Val u = unknown(s.text);
+            if (o.k == Val.K.DYN && o.resp != null && o.jsonPath != null && (k.k == Val.K.STR || k.k == Val.K.NUM)) {
+                u.resp = o.resp;
+                if (k.k == Val.K.NUM) {
+                    u.jsonPath = o.jsonPath + "[" + k.s + "]";
+                } else if (k.s.matches("[A-Za-z_][A-Za-z0-9_]*")) {
+                    u.jsonPath = o.jsonPath + "." + k.s;
+                } else {
+                    u.jsonPath = o.jsonPath + "['" + k.s.replace("'", "\\'") + "']";
+                }
+            }
             u.notes.addAll(0, o.notes);
             return u;
         }
@@ -1537,6 +1568,21 @@ final class LocustConverter {
                         return null;
                 }
             }
+            if (o.k == Val.K.RESP && name.equals("json")) {
+                Val u = unknown(c.text);
+                u.resp = o.resp;
+                u.jsonPath = "$";
+                return u;
+            }
+            if (o.k == Val.K.DYN && o.resp != null && o.jsonPath != null && name.equals("get") && a0.k == Val.K.STR) {
+                Val u = unknown(c.text);
+                u.resp = o.resp;
+                u.jsonPath = a0.s.matches("[A-Za-z_][A-Za-z0-9_]*")
+                        ? o.jsonPath + "." + a0.s
+                        : o.jsonPath + "['" + a0.s.replace("'", "\\'") + "']";
+                u.notes.addAll(0, o.notes);
+                return u;
+            }
             if (o.k == Val.K.OBJ) {
                 switch (name) {
                     case "get": {
@@ -1962,6 +2008,12 @@ final class LocustConverter {
                 StringBuilder sb = new StringBuilder("Imported from Locust file ").append(file);
                 if (r.sourceLine > 0) {
                     sb.append(", line ").append(r.sourceLine);
+                }
+                if (!r.jsonExtractors.isEmpty()) {
+                    sb.append("\nCorrelation converted to JSON Extractor(s):");
+                    for (String[] x : r.jsonExtractors) {
+                        sb.append(" ${").append(x[0]).append('}');
+                    }
                 }
                 if (!r.warnings.isEmpty()) {
                     sb.append("\nWARNINGS:");

@@ -129,10 +129,8 @@ final class NeoLoadConverter {
         return s == null ? "" : s.toLowerCase(Locale.ROOT).replace("-", "").replace("_", "").replace(" ", "").replace(":", "");
     }
 
-    private static int nodeCount;
-
-    private static Nd fromXml(Element e, int depth) {
-        if (++nodeCount > MAX_NODES || depth > MAX_DEPTH) {
+    private static Nd fromXml(Element e, int depth, int[] count) {
+        if (++count[0] > MAX_NODES || depth > MAX_DEPTH) {
             throw new IllegalStateException("The project is too large or too deeply nested.");
         }
         Nd n = new Nd();
@@ -147,7 +145,7 @@ final class NeoLoadConverter {
         for (int i = 0; i < children.getLength(); i++) {
             Node c = children.item(i);
             if (c.getNodeType() == Node.ELEMENT_NODE) {
-                n.kids.add(fromXml((Element) c, depth + 1));
+                n.kids.add(fromXml((Element) c, depth + 1, count));
             } else if (c.getNodeType() == Node.TEXT_NODE || c.getNodeType() == Node.CDATA_SECTION_NODE) {
                 text.append(c.getNodeValue());
             }
@@ -160,8 +158,8 @@ final class NeoLoadConverter {
         return n;
     }
 
-    private static Nd fromObject(String name, Object value, int depth) {
-        if (++nodeCount > MAX_NODES || depth > MAX_DEPTH) {
+    private static Nd fromObject(String name, Object value, int depth, int[] count) {
+        if (++count[0] > MAX_NODES || depth > MAX_DEPTH) {
             throw new IllegalStateException("The project is too large or too deeply nested.");
         }
         Nd n = new Nd();
@@ -176,11 +174,11 @@ final class NeoLoadConverter {
                     Nd container = new Nd();
                     container.name = k;
                     for (Object item : (List<?>) v) {
-                        addListItem(container, k, item, depth);
+                        addListItem(container, k, item, depth, count);
                     }
                     n.kids.add(container);
                 } else {
-                    n.kids.add(fromObject(k, v, depth + 1));
+                    n.kids.add(fromObject(k, v, depth + 1, count));
                 }
             }
         } else if (value != null) {
@@ -189,12 +187,12 @@ final class NeoLoadConverter {
         return n;
     }
 
-    private static void addListItem(Nd parent, String key, Object item, int depth) {
+    private static void addListItem(Nd parent, String key, Object item, int depth, int[] count) {
         if (item instanceof Map && ((Map<?, ?>) item).size() == 1) {
             Map.Entry<?, ?> only = ((Map<?, ?>) item).entrySet().iterator().next();
             Object v = only.getValue();
             if (v instanceof Map || v instanceof List) {
-                parent.kids.add(fromObject(String.valueOf(only.getKey()), v, depth + 1));       // "- request: {...}"
+                parent.kids.add(fromObject(String.valueOf(only.getKey()), v, depth + 1, count));       // "- request: {...}"
                 return;
             }
             Nd kid = new Nd();                                                                    // "- Content-Type: x"
@@ -203,7 +201,7 @@ final class NeoLoadConverter {
             parent.kids.add(kid);
             return;
         }
-        parent.kids.add(fromObject(key, item, depth + 1));
+        parent.kids.add(fromObject(key, item, depth + 1, count));
     }
 
     private static Object plain(JsonElement e) {
@@ -231,7 +229,7 @@ final class NeoLoadConverter {
     private static Nd parseTree(String text, String fileName) throws IOException {
         String lower = fileName.toLowerCase(Locale.ROOT);
         String trimmed = text.trim();
-        nodeCount = 0;
+        int[] count = {0};
         try {
             if (trimmed.startsWith("<")) {
                 DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
@@ -241,15 +239,15 @@ final class NeoLoadConverter {
                 f.setExpandEntityReferences(false);
                 f.setNamespaceAware(false);
                 DocumentBuilder b = f.newDocumentBuilder();
-                return fromXml(b.parse(new InputSource(new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)))).getDocumentElement(), 0);
+                return fromXml(b.parse(new InputSource(new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)))).getDocumentElement(), 0, count);
             }
             if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
                 JsonElement e = JsonParser.parseString(trimmed);
-                return fromObject("root", e instanceof JsonArray ? wrap(e) : plain(e), 0);
+                return fromObject("root", e instanceof JsonArray ? wrap(e) : plain(e), 0, count);
             }
             if (lower.endsWith(".yaml") || lower.endsWith(".yml") || trimmed.contains(":")) {
                 Object y = new Yaml(new SafeConstructor(new LoaderOptions())).load(text);
-                return fromObject("root", y, 0);
+                return fromObject("root", y, 0, count);
             }
         } catch (IllegalStateException e) {
             throw new IOException(fileName + ": " + e.getMessage(), e);

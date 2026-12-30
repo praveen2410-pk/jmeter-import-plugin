@@ -283,4 +283,22 @@ public class K6ConverterTest {
         assertEquals("Bearer ${token}", header(put, "Authorization"));
         assertTrue(put.url.contains("${__Random(0,99)}"));
     }
+
+    @Test
+    public void resJsonExtractsJsonPostProcessor() {
+        ImportModel m = conv("import http from 'k6/http';\n"
+                + "export default function () {\n"
+                + "  const login = http.post('https://a.io/login', JSON.stringify({ u: 'a' }));\n"
+                + "  const token = login.json('access_token');\n"
+                + "  const body = login.json();\n"
+                + "  const userId = body.user.id;\n"
+                + "  http.get(`https://a.io/users/${userId}`, { headers: { Authorization: `Bearer ${token}` } });\n"
+                + "}");
+        Req login = m.requests().get(0).req;
+        assertEquals(2, login.jsonExtractors.size());
+        assertEquals("token", login.jsonExtractors.get(0)[0]);
+        assertEquals("$.access_token", login.jsonExtractors.get(0)[1]);
+        assertEquals("userId", login.jsonExtractors.get(1)[0]);
+        assertEquals("$.user.id", login.jsonExtractors.get(1)[1]);
+    }
 }

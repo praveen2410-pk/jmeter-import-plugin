@@ -229,6 +229,25 @@ final class ZipImporter {
         List<String> skipped = new ArrayList<>();
         int converted = 0;
 
+        // Pre-scan for Postman environment JSON files so they can be applied to Postman collections in the archive
+        Map<String, JsonObject> postmanEnvs = new LinkedHashMap<>();
+        for (Item it : items) {
+            if (!SourceDetector.extension(it.path).equals("json")) {
+                continue;
+            }
+            try {
+                JsonObject root = Importer.readRootText(it.path, decode(it.data));
+                if (root.has("values") && root.get("values").isJsonArray()
+                        && !root.has("item") && !root.has("log") && !root.has("openapi") && !root.has("swagger")) {
+                    postmanEnvs.put(it.path, root);
+                    consumed.add(it.path);
+                }
+            } catch (IOException | RuntimeException ignoredEx) {
+                // malformed JSON will be handled normally in the main loop
+            }
+        }
+        Set<String> appliedEnvs = new HashSet<>();
+
         List<Item> ordered = new ArrayList<>(items);
         ordered.sort((a, b) -> {
             boolean ua = SourceDetector.extension(a.path).equals("usr");
@@ -242,7 +261,7 @@ final class ZipImporter {
             String ext = SourceDetector.extension(it.path);
             ImportModel m = null;
             try {
-                m = convertEntry(it, ext, byPath, consumed, selected, ignored, skipped);
+                m = convertEntry(it, ext, byPath, consumed, postmanEnvs, appliedEnvs, selected, ignored, skipped);
             } catch (IOException | RuntimeException ex) {
                 skipped.add(it.path + ": " + ex.getMessage());
             }
@@ -259,10 +278,16 @@ final class ZipImporter {
             for (Map.Entry<String, String> v : m.variables.entrySet()) {
                 merged.variables.putIfAbsent(v.getKey(), v.getValue());
             }
+            merged.csvParams.addAll(m.csvParams);
             merged.containedTypes.add(m.type);
             if (first) {
                 merged.type = m.type;
                 first = false;
+            }
+        }
+        for (String envPath : postmanEnvs.keySet()) {
+            if (!appliedEnvs.contains(envPath)) {
+                ignored.add(envPath + " (Postman environment, no matching collection in archive)");
             }
         }
         for (String s : skipped) {
@@ -289,6 +314,7 @@ final class ZipImporter {
     }
 
     private static ImportModel convertEntry(Item it, String ext, Map<String, Item> byPath, Set<String> consumed,
+            Map<String, JsonObject> postmanEnvs, Set<String> appliedEnvs,
             Importer.Type selected, List<String> ignored, List<String> skipped) throws IOException {
         String text;
         if (ext.equals("har") || ext.equals("json") || ext.equals("yaml") || ext.equals("yml")) {
@@ -311,14 +337,33 @@ final class ZipImporter {
                 return null;
             }
             if (actual == Importer.Type.POSTMAN && root.has("values") && !root.has("item")) {
-                ignored.add(it.path + " (Postman environment, not applied inside archives)");
+                ignored.add(it.path + " (Postman environment)");
                 return null;
             }
             if (selected != Importer.Type.AUTO && selected != actual) {
                 skipped.add(it.path + " is a " + actual.shortName() + " file; File type is set to " + selected.shortName() + ".");
                 return null;
             }
-            return Importer.convertStructured(it.path, root, actual, Importer.Type.AUTO, null);
+            ImportModel m = Importer.convertStructured(it.path, root, actual, Importer.Type.AUTO, null);
+            if (actual == Importer.Type.POSTMAN && !postmanEnvs.isEmpty()) {
+                String dir = it.path.contains("/") ? it.path.substring(0, it.path.lastIndexOf('/') + 1) : "";
+                List<Map.Entry<String, JsonObject>> matching = new ArrayList<>();
+                for (Map.Entry<String, JsonObject> ev : postmanEnvs.entrySet()) {
+                    String evDir = ev.getKey().contains("/") ? ev.getKey().substring(0, ev.getKey().lastIndexOf('/') + 1) : "";
+                    if (evDir.equals(dir)) {
+                        matching.add(ev);
+                    }
+                }
+                if (matching.isEmpty() && postmanEnvs.size() == 1) {
+                    matching.addAll(postmanEnvs.entrySet());
+                }
+                for (Map.Entry<String, JsonObject> ev : matching) {
+                    PostmanConverter.loadEnvironment(ev.getValue(), m.variables);
+                    appliedEnvs.add(ev.getKey());
+                    m.warn("Applied Postman environment '" + ev.getKey() + "' from archive.");
+                }
+            }
+            return m;
         }
         boolean script = SCRIPT_EXT.contains(ext) || ext.equals("usr") || ext.equals("nlp") || ext.equals("xml");
         if (!script) {

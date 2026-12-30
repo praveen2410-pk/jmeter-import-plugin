@@ -52,17 +52,25 @@ public final class PostmanConverter {
     public static void loadEnvironment(File file, Map<String, String> into) throws IOException {
         try (Reader r = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {
             JsonObject root = JsonParser.parseReader(r).getAsJsonObject();
-            if (!root.has("values") || !root.get("values").isJsonArray()) {
-                throw new IOException("Not a Postman environment file (no \"values\" array).");
+            loadEnvironment(root, into);
+        }
+    }
+
+    /** Reads enabled variables from an already parsed Postman environment / globals JSON object. */
+    public static void loadEnvironment(JsonObject root, Map<String, String> into) throws IOException {
+        if (root == null || !root.has("values") || !root.get("values").isJsonArray()) {
+            throw new IOException("Not a Postman environment file (no \"values\" array).");
+        }
+        for (JsonElement e : root.getAsJsonArray("values")) {
+            if (!e.isJsonObject()) {
+                continue;
             }
-            for (JsonElement e : root.getAsJsonArray("values")) {
-                JsonObject o = e.getAsJsonObject();
-                boolean enabled = !o.has("enabled") || !o.get("enabled").isJsonPrimitive()
-                        || o.get("enabled").getAsBoolean();
-                String key = str(o, "key", "");
-                if (enabled && !key.isEmpty()) {
-                    into.put(key, tr(str(o, "value", "")));
-                }
+            JsonObject o = e.getAsJsonObject();
+            boolean enabled = !o.has("enabled") || !o.get("enabled").isJsonPrimitive()
+                    || o.get("enabled").getAsBoolean();
+            String key = str(o, "key", "");
+            if (enabled && !key.isEmpty()) {
+                into.put(key, tr(str(o, "value", "")));
             }
         }
     }

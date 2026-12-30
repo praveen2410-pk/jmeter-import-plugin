@@ -122,10 +122,11 @@ public class LoadRunnerConverterTest {
     }
 
     @Test
-    public void correlationBecomesRegexExtractor() {
+    public void correlationBecomesExtractors() {
         ImportModel m = conv("\tweb_reg_save_param(\"tok\", \"LB=token=\", \"RB=&\", \"Ord=2\", LAST);\n"
                 + "\tweb_reg_save_param_regexp(\"ParamName=id\", \"RegExp=id\\\":(\\\\d+)\", LAST);\n"
-                + "\tweb_reg_save_param_json(\"ParamName=j\", \"QueryString=$.a\", LAST);\n"
+                + "\tweb_reg_save_param_json(\"ParamName=j\", \"QueryString=$.a\", \"SelectAll=No\", \"Ordinal=1\", LAST);\n"
+                + "\tweb_reg_save_param_xpath(\"ParamName=x\", \"QueryString=//user/id\", \"Ordinal=All\", LAST);\n"
                 + "\tweb_url(\"a\", \"URL=http://h.io/a\", LAST);");
         Req r = m.requests().get(0).req;
         assertEquals(2, r.regexExtractors.size());
@@ -133,11 +134,48 @@ public class LoadRunnerConverterTest {
         assertEquals("token\\=(.*?)\\&", r.regexExtractors.get(0)[1]);
         assertEquals("2", r.regexExtractors.get(0)[3]);
         assertEquals("id", r.regexExtractors.get(1)[0]);
-        boolean json = false;
-        for (String w : r.warnings) {
-            json |= w.contains("web_reg_save_param_json") && w.contains("JSON Extractor");
+        assertEquals(1, r.jsonExtractors.size());
+        assertEquals("j", r.jsonExtractors.get(0)[0]);
+        assertEquals("$.a", r.jsonExtractors.get(0)[1]);
+        assertEquals("1", r.jsonExtractors.get(0)[3]);
+        assertEquals(1, r.xpathExtractors.size());
+        assertEquals("x", r.xpathExtractors.get(0)[0]);
+        assertEquals("//user/id", r.xpathExtractors.get(0)[1]);
+        assertEquals("-1", r.xpathExtractors.get(0)[3]);
+    }
+
+    @Test
+    public void prmParameterFileGeneratesCsvDataSetConfig() throws Exception {
+        File dir = tmp.newFolder("lrproj");
+        File usr = new File(dir, "Demo.usr");
+        File act = new File(dir, "Action.c");
+        File prm = new File(dir, "Demo.prm");
+        Files.write(usr.toPath(), ("[General]\nType=Multi\nParameterFile=Demo.prm\n[Actions]\nAction=Action.c\n")
+                .getBytes(StandardCharsets.UTF_8));
+        Files.write(act.toPath(), ("Action()\n{\n\tweb_submit_data(\"login\", \"Action=https://a.io/login\", \"Method=POST\", ITEMDATA, "
+                + "\"Name=u\", \"Value={user}\", ENDITEM, \"Name=p\", \"Value={pass}\", ENDITEM, \"Name=d\", \"Value={today}\", ENDITEM, LAST);\n"
+                + "\treturn 0;\n}\n").getBytes(StandardCharsets.UTF_8));
+        Files.write(prm.toPath(), ("[parameter:user]\nParamName=\"user\"\nType=\"Table\"\nTable=\"users.dat\"\n"
+                + "ColumnName=\"user\"\nDelimiter=\"Tab\"\nStartRow=\"1\"\nOutOfRangePolicy=\"AbortVuser\"\n"
+                + "[parameter:pass]\nParamName=\"pass\"\nType=\"Table\"\nTable=\"users.dat\"\nColumnName=\"pass\"\n"
+                + "[parameter:today]\nParamName=\"today\"\nType=\"Date/Time\"\n").getBytes(StandardCharsets.UTF_8));
+        ImportModel m = Importer.load(usr, Importer.Type.AUTO, null);
+        assertEquals(1, m.csvParams.size());
+        ImportModel.CsvParam cp = m.csvParams.get(0);
+        assertEquals("users.dat", cp.filename);
+        assertEquals("user,pass", cp.variableNames);
+        assertEquals("\t", cp.delimiter);
+        assertTrue(cp.ignoreFirstLine);
+        assertFalse(cp.recycle);
+        assertTrue(cp.stopThread);
+        boolean dateWarn = false;
+        boolean undefUser = false;
+        for (String w : m.warnings) {
+            dateWarn |= w.contains("${today}") && w.contains("Date/Time");
+            undefUser |= w.contains("not defined in it") && w.contains("${user}");
         }
-        assertTrue(json);                                                  // not silently dropped
+        assertTrue(dateWarn);
+        assertFalse(undefUser);
     }
 
     @Test

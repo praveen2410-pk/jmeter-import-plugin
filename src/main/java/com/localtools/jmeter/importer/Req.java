@@ -37,8 +37,14 @@ public final class Req {
     /** Things that could not be converted exactly (dynamic values, unsupported options ...). Shown in the preview. */
     public final List<String> warnings = new ArrayList<>();
     public int sourceLine;              // line in the imported script, 0 = unknown
-    /** Correlation: {variable, regular expression with one group, default value}. Becomes a Regular Expression Extractor. */
+    /** Correlation: {variable, regular expression with one group, default value, matchNo, [useField]}. Becomes a Regular Expression Extractor. */
     public final List<String[]> regexExtractors = new ArrayList<>();
+    /** Correlation: {variable, JSONPath expression, default value, matchNo}. Becomes a JSON Extractor. */
+    public final List<String[]> jsonExtractors = new ArrayList<>();
+    /** Correlation: {variable, XPath expression, default value, matchNo}. Becomes an XPath2 Extractor. */
+    public final List<String[]> xpathExtractors = new ArrayList<>();
+    /** Body text assertions: {text, "contains"|"not_contains"}. Becomes a Response Assertion. */
+    public final List<String[]> textAssertions = new ArrayList<>();
 
     public void warn(String message) {
         if (message != null && !warnings.contains(message)) {

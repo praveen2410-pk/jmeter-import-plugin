@@ -19,6 +19,7 @@ final class Val {
     Object ref;            // language specific function / class definition (Python)
     Env closure;
     Req resp;
+    String jsonPath;       // set on DYN values derived from resp.json(...) so k6 can emit a JSON Extractor
     boolean quoted;        // DYN that is known to be a string (used when it lands inside JSON)
     boolean autoName;      // DYN named after its source expression, renamed when bound to a variable
     boolean incomplete;    // object built from something that could not be resolved

@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.3.0 - 2026-12-30
+
+Delivers **Phase 6** of the roadmap: LoadRunner `.prm` parameter files, JSON / XPath / Regex correlation extractors across LoadRunner, Gatling and k6, and Postman environments inside ZIP archives.
+
+### Added
+
+- **LoadRunner `.prm` parameter files:** companion `.prm` files (from `[General] ParameterFile=` or `<project>.prm`) are read next to `.usr` files and inside ZIP archives. `Table` parameters sharing the same data file are grouped into one JMeter `CSV Data Set Config` (delimiter, header row and out-of-range policy mapped). Non-`Table` parameter types (`Date/Time`, `Unique`, `Random`) and `SelectNextRow=Random|Unique` are reported with warnings.
+- **JSON / XPath / Regex correlation extractors:**
+  - **LoadRunner:** `web_reg_save_param_json` -> `JSON Extractor`, `web_reg_save_param_xpath` -> `XPath2 Extractor`, and `Ordinal=All` / `SelectAll=Yes` -> match number `-1`.
+  - **Gatling (Java, Scala, Kotlin):** `check(jsonPath(...).saveAs(...))` -> `JSON Extractor`, `check(xpath(...).saveAs(...))` -> `XPath2 Extractor`, `check(regex(...).saveAs(...))` -> `Regular Expression Extractor`, with `.find(n)` and `.findAll()` mapped to JMeter match numbers.
+  - **k6:** `res.json('path')` and chained property access (`const body = res.json(); const id = body.user.id`) attach a `JSON Extractor` to the producing HTTP request sampler.
+- **Postman environments in ZIP archives:** `.json` Postman environment files inside an archive are detected and applied to Postman collections in the same folder (or to a collection when a single environment exists in the archive).
+- **`PlanWriter`:** writes `JSONPostProcessor`, `XPath2Extractor`, and `CSVDataSet` elements from `Req.jsonExtractors`, `Req.xpathExtractors`, and `ImportModel.csvParams`.
+
+### Fixed
+
+- `ImportDialog`: enabled GraphQL sampler option for all request-based formats (`HAR`, `Postman`, `k6`, `Locust`, `Gatling`, `LoadRunner`, `NeoLoad`) and CSV Data Set Config option for all variable-producing formats; updated assertion and empty-state labels.
+- GitHub Actions `build.yml`: publish Maven packages to GitHub Packages on `refs/tags/v*` only so `main` pushes and tag pushes no longer collide with HTTP `409 Conflict`.
+
+### Direct-run JMX hardening
+
+- **`PlanWriter`:** strips unsafe transport/pseudo headers (`:authority`, `:method`, `:path`, `:scheme`, `Host`, `Content-Length`, `Connection`) across all formats; sets UTF-8 `contentEncoding` on samplers with a body; infers `Content-Type: application/json` or `application/xml` when missing; deduplicates `CSVDataSet` entries; supports `RegexExtractor` field scopes (`headers`, `code`, `url`, `body`); emits `ResponseAssertion` for body text checks (`contains` / `not_contains`); sets `ThreadGroup.on_sample_error=continue` and `same_user_on_next_iteration=true`.
+- **LoadRunner:** `web_reg_find` (`Text=` / `Text/IC=`, `Fail=Found` / `NotFound`) -> `ResponseAssertion`; `Search=Headers` -> `RegexExtractor.USE_HDRS`; `LB/IC=` / `RB/IC=` -> `(?i)`; `web_concurrent_start` / `web_concurrent_end` handled with sequential note; trailing `ITEMDATA` entry preserved if `ENDITEM` precedes `EXTRARES`; Windows backslashes normalized in `.prm` `Table=` paths.
+- **Gatling:** `feed(csv/tsv/ssv/psv(...))` -> `CSVDataSet` (`.circular()` / `.queue()` mapped); `header(...).saveAs`, `headerRegex(...).saveAs`, `bodyString().saveAs` -> `RegexExtractor` (header scope where applicable); `substring(...)` / `.notExists()` -> `ResponseAssertion`.
+- **k6 & Locust:** k6 object destructuring (`const { token, id } = res.json()`) and Locust `resp.json()['key']` / `resp.json().get('key')` emit `JSONPostProcessor` extractors on the producing request.
+- **HAR, OpenAPI, Postman, NeoLoad:** HAR preserves `postData.mimeType` as `Content-Type`, merges missing `queryString` params, and flags multipart `fileName` uploads; OpenAPI guards OpenAPI 3.1 boolean schemas; `ScriptConverter` translates JS object destructuring (`const { a, b } = expr`) to valid Groovy; `NeoLoadConverter` node counter made thread-safe.
+
+### Tests
+
+- 127 unit and integration tests (0 skipped when run with `-Djmeter.home=<JMeter folder>`), including [ComplexConversionTest.java](src/test/java/com/localtools/jmeter/importer/ComplexConversionTest.java) performing full multi-tool ZIP save/load round-trips against Apache JMeter 5.6.3.
+
 ## 1.2.0 - 2026-12-21
 
 Completes the universal importer: Gatling Scala and Kotlin, LoadRunner / VuGen, NeoLoad, safe ZIP archive import and a conversion report.

@@ -446,12 +446,37 @@ final class K6Converter {
                     }
                 }
                 if (part == null) {
-                    Val u = Val.dyn("${" + sanitizeName(name) + "}", false);
-                    u.autoName = false;
-                    u.notes.addAll(v.notes);
-                    u.notes.add("`" + name + "` (destructured from `" + shorten(d.init == null ? name : d.init.text)
-                            + "`) is only known at run time - mapped to ${" + sanitizeName(name) + "}.");
-                    part = u;
+                    if (v.k == Val.K.DYN && v.resp != null && v.jsonPath != null) {
+                        String jp = name.matches("[A-Za-z_][A-Za-z0-9_]*")
+                                ? v.jsonPath + "." + name
+                                : v.jsonPath + "['" + name.replace("'", "\\'") + "']";
+                        String varName = sanitizeName(name);
+                        boolean dup = false;
+                        for (String[] ex : v.resp.jsonExtractors) {
+                            if (ex[0].equals(varName) && ex[1].equals(jp)) {
+                                dup = true;
+                                break;
+                            }
+                        }
+                        if (!dup) {
+                            v.resp.jsonExtractors.add(new String[] {varName, jp, "NOT_FOUND", "1"});
+                        }
+                        Val u = Val.dyn("${" + varName + "}", false);
+                        u.autoName = false;
+                        u.resp = v.resp;
+                        u.jsonPath = jp;
+                        u.notes.addAll(v.notes);
+                        u.notes.add("`" + name + "` (destructured from `" + shorten(d.init == null ? name : d.init.text)
+                                + "`) mapped to ${" + varName + "} (JSON Extractor `" + jp + "` added to " + v.resp.name + ").");
+                        part = u;
+                    } else {
+                        Val u = Val.dyn("${" + sanitizeName(name) + "}", false);
+                        u.autoName = false;
+                        u.notes.addAll(v.notes);
+                        u.notes.add("`" + name + "` (destructured from `" + shorten(d.init == null ? name : d.init.text)
+                                + "`) is only known at run time - mapped to ${" + sanitizeName(name) + "}.");
+                        part = u;
+                    }
                 }
                 env.set(name, part);
             }
@@ -480,9 +505,30 @@ final class K6Converter {
         /** A value computed at run time takes the name of the variable it is stored in. */
         Val nameIfUnknown(Val v, String name) {
             if (v.k == Val.K.DYN && v.autoName) {
-                Val r = Val.dyn("${" + sanitizeName(name) + "}", v.quoted);
+                String varName = sanitizeName(name);
+                if (v.resp != null && v.jsonPath != null && !v.jsonPath.equals("$")) {
+                    boolean dup = false;
+                    for (String[] ex : v.resp.jsonExtractors) {
+                        if (ex[0].equals(varName) && ex[1].equals(v.jsonPath)) {
+                            dup = true;
+                            break;
+                        }
+                    }
+                    if (!dup) {
+                        v.resp.jsonExtractors.add(new String[] {varName, v.jsonPath, "NOT_FOUND", "1"});
+                    }
+                    Val r = Val.dyn("${" + varName + "}", v.quoted);
+                    r.resp = v.resp;
+                    r.jsonPath = v.jsonPath;
+                    r.notes.add("`" + name + "` = `" + shorten(v.origin) + "` mapped to ${" + varName
+                            + "} (JSON Extractor `" + v.jsonPath + "` added to " + v.resp.name + ").");
+                    return r;
+                }
+                Val r = Val.dyn("${" + varName + "}", v.quoted);
+                r.resp = v.resp;
+                r.jsonPath = v.jsonPath;
                 r.notes.add("`" + name + "` = `" + shorten(v.origin) + "` is computed at run time - mapped to ${"
-                        + sanitizeName(name) + "}; create it with an extractor, CSV Data Set or User Defined Variable.");
+                        + varName + "}; create it with an extractor, CSV Data Set or User Defined Variable.");
                 return r;
             }
             return v;
@@ -741,6 +787,7 @@ final class K6Converter {
             c.fn = v.fn;
             c.closure = v.closure;
             c.resp = v.resp;
+            c.jsonPath = v.jsonPath;
             c.quoted = v.quoted;
             c.autoName = v.autoName;
             c.incomplete = v.incomplete;
@@ -897,6 +944,21 @@ final class K6Converter {
             }
             if (o.k == Val.K.UNDEF || o.k == Val.K.NULL) {
                 return unknown(m.text);
+            }
+            if (o.k == Val.K.DYN && o.resp != null && o.jsonPath != null && key != null) {
+                String path;
+                if (idx != null && idx.k == Val.K.NUM) {
+                    path = o.jsonPath + "[" + key + "]";
+                } else if (key.matches("[A-Za-z_][A-Za-z0-9_]*")) {
+                    path = o.jsonPath + "." + key;
+                } else {
+                    path = o.jsonPath + "['" + key.replace("'", "\\'") + "']";
+                }
+                Val u = unknown(m.text);
+                u.resp = o.resp;
+                u.jsonPath = path;
+                u.notes.addAll(0, o.notes);
+                return u;
             }
             Val u = unknown(m.text);
             u.notes.addAll(0, o.notes);
@@ -1423,6 +1485,25 @@ final class K6Converter {
             List<Val> a = evalArgs(c.args, env);
             Val a0 = a.isEmpty() ? Val.undef() : a.get(0);
             if (o.k == Val.K.RESP) {
+                if ("json".equals(prop)) {
+                    Val u = unknown(c.text);
+                    u.resp = o.resp;
+                    if (a.isEmpty() || a0.k == Val.K.UNDEF) {
+                        u.jsonPath = "$";
+                    } else if (a0.k == Val.K.STR) {
+                        String p = a0.s.trim();
+                        if (p.isEmpty()) {
+                            u.jsonPath = "$";
+                        } else if (p.startsWith("$")) {
+                            u.jsonPath = p;
+                        } else if (p.startsWith("[")) {
+                            u.jsonPath = "$" + p;
+                        } else {
+                            u.jsonPath = "$." + p;
+                        }
+                    }
+                    return u;
+                }
                 return unknown(c.text);
             }
             if (o.k == Val.K.STR && prop != null) {
@@ -1897,6 +1978,12 @@ final class K6Converter {
                 StringBuilder sb = new StringBuilder("Imported from k6 script ").append(file);
                 if (r.sourceLine > 0) {
                     sb.append(", line ").append(r.sourceLine);
+                }
+                if (!r.jsonExtractors.isEmpty()) {
+                    sb.append("\nCorrelation converted to JSON Extractor(s):");
+                    for (String[] x : r.jsonExtractors) {
+                        sb.append(" ${").append(x[0]).append('}');
+                    }
                 }
                 if (!r.warnings.isEmpty()) {
                     sb.append("\nWARNINGS:");
