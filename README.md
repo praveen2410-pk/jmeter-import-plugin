@@ -81,17 +81,3 @@ mvn clean package
 ```
 
 Output: `target/jmeter-import-plugin-1.3.0.jar` (134 unit & integration tests; pass `-Djmeter.home=<path>` to run full JMX reload checks).
-
-## Roadmap
-
-| Phase | Summary | Status |
-|---|---|---|
-| 1–2 | Auto-detection, warnings, k6, Locust, Gatling Java | Released in 1.1.1 |
-| 3–5 | Gatling Scala/Kotlin, LoadRunner, NeoLoad, ZIP import, conversion report | Released in 1.2.0 |
-| 6 | LoadRunner `.prm` CSV configs, JSON/XPath/header extractors, Postman envs in ZIP, UI & direct-run hardening | Released in 1.3.0 |
-
-See [CHANGELOG.md](CHANGELOG.md) and [RELEASE_NOTES.md](RELEASE_NOTES.md) for full details.
-
-## License
-
-Licensed under the [Apache License 2.0](LICENSE).
