@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1 - 2026-12-31
+
+### Fixed
+
+- **Test Plan GUI `NullPointerException` (`PlanWriter`):** initialized `TestPlan.setUserDefinedVariables(new Arguments())`, `functional_mode=false`, `serialize_threadgroups=false`, and `tearDown_on_shutdown=true`. Previously clicking the **Test Plan** node in JMeter GUI threw `NullPointerException: Cannot invoke "TestElement.getName()" because "element" is null` inside `TestPlanGui.configure()`.
+
 ## 1.3.0 - 2026-12-30
 
 Delivers **Phase 6** of the roadmap: LoadRunner `.prm` parameter files, JSON / XPath / Regex correlation extractors across LoadRunner, Gatling and k6, and Postman environments inside ZIP archives.

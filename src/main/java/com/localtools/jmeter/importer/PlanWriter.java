@@ -113,6 +113,14 @@ public final class PlanWriter {
         TestPlan plan = new TestPlan(planName);
         plan.setProperty(TestElement.TEST_CLASS, TestPlan.class.getName());
         plan.setProperty(TestElement.GUI_CLASS, TestPlanGui.class.getName());
+        Arguments planArgs = new Arguments();
+        planArgs.setName("User Defined Variables");
+        planArgs.setProperty(TestElement.TEST_CLASS, Arguments.class.getName());
+        planArgs.setProperty(TestElement.GUI_CLASS, ArgumentsPanel.class.getName());
+        plan.setUserDefinedVariables(planArgs);
+        plan.setFunctionalMode(false);
+        plan.setSerialized(false);
+        plan.setTearDownOnShutdown(true);
         HashTree planTree = root.add(plan);
 
         if (!variables.isEmpty()) {

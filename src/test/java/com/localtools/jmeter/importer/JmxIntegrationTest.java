@@ -172,6 +172,9 @@ public class JmxIntegrationTest {
         r.xpathExtractors.add(new String[] {"userId", "//user/id", "NOT_FOUND", "1"});
         m.root.children.add(ImportModel.Node.request(r));
         HashTree tree = build(m);
+        org.apache.jmeter.testelement.TestPlan tp = (org.apache.jmeter.testelement.TestPlan) tree.list().iterator().next();
+        org.junit.Assert.assertNotNull("TestPlan.user_defined_variables must be set for TestPlanGui",
+                tp.getUserDefinedVariables());
         List<org.apache.jmeter.extractor.json.jsonpath.JSONPostProcessor> json = new ArrayList<>();
         List<org.apache.jmeter.extractor.XPath2Extractor> xpath = new ArrayList<>();
         List<org.apache.jmeter.config.CSVDataSet> csv = new ArrayList<>();

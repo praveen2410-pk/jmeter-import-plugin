@@ -6,7 +6,7 @@
 
   <groupId>com.localtools</groupId>
   <artifactId>jmeter-import-plugin</artifactId>
-  <version>1.3.0</version>
+  <version>1.3.1</version>
   <packaging>jar</packaging>
 
   <name>JMeter Script Importer (Postman, HAR, OpenAPI, k6, Locust, Gatling, LoadRunner, NeoLoad)</name>
