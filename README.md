@@ -46,6 +46,11 @@ jpgc.repo.address=https://raw.githubusercontent.com/praveen2410-pk/jmeter-import
 
 Then open **Options > Plugins Manager > Available Plugins**, search for **Script Importer**, and install.
 
+## Uninstall
+
+- **Manual:** delete `jmeter-import-plugin-*.jar` from `<JMETER_HOME>/lib/ext/` and restart JMeter.
+- **Plugins Manager:** open **Options > Plugins Manager > Installed Plugins**, untick **Script Importer**, click **Apply Changes and Restart JMeter**.
+
 ## Usage
 
 1. Open **Tools > Import Script (HAR, Postman, OpenAPI, k6, Locust, Gatling, LoadRunner, NeoLoad)**.
