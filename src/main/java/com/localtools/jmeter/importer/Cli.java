@@ -34,11 +34,26 @@ public final class Cli {
 
         for (int i = 0; i < args.length; i++) {
             String a = args[i];
+            if ((a.equals("-o") || a.equals("--out") || a.equals("--env") || a.equals("--type")
+                    || a.equals("--threads") || a.equals("--ramp-up") || a.equals("--loops")
+                    || a.equals("--base-url") || a.equals("--exclude-host") || a.equals("--report"))
+                    && i + 1 >= args.length) {
+                System.err.println("Missing value for option: " + a);
+                usage();
+                System.exit(2);
+            }
             switch (a) {
                 case "-h": case "--help": usage(); return;
                 case "-o": case "--out": out = new File(args[++i]); break;
                 case "--env": env = new File(args[++i]); break;
-                case "--type": type = Importer.Type.valueOf(args[++i].toUpperCase()); break;
+                case "--type":
+                    try {
+                        type = Importer.Type.valueOf(args[++i].toUpperCase(java.util.Locale.ROOT));
+                    } catch (IllegalArgumentException ex) {
+                        System.err.println("Unknown --type value. Expected: postman|har|openapi|k6|locust|gatling|loadrunner|neoload");
+                        System.exit(2);
+                    }
+                    break;
                 case "--threads": o.threads = Integer.parseInt(args[++i]); break;
                 case "--ramp-up": o.rampUp = Integer.parseInt(args[++i]); break;
                 case "--loops": o.loops = Integer.parseInt(args[++i]); break;

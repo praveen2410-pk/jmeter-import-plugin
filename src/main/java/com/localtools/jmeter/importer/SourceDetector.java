@@ -53,21 +53,37 @@ final class SourceDetector {
         return SCRIPT_EXT.contains(extension(fileName));
     }
 
-    /** Reads a file as UTF-8 text. Rejects oversized and binary files with a clear message. */
+    /** Decodes UTF-8 (with or without BOM) or UTF-16 (with BOM); returns null if bytes look binary. */
+    static String decodeText(byte[] bytes) {
+        if (bytes.length >= 2) {
+            if ((bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xFE) {
+                return new String(bytes, 2, bytes.length - 2, StandardCharsets.UTF_16LE);
+            }
+            if ((bytes[0] & 0xFF) == 0xFE && (bytes[1] & 0xFF) == 0xFF) {
+                return new String(bytes, 2, bytes.length - 2, StandardCharsets.UTF_16BE);
+            }
+        }
+        int check = Math.min(bytes.length, 8192);
+        for (int i = 0; i < check; i++) {
+            if (bytes[i] == 0) {
+                return null;
+            }
+        }
+        String s = new String(bytes, StandardCharsets.UTF_8);
+        return s.startsWith("\ufeff") ? s.substring(1) : s;
+    }
+
+    /** Reads a file as UTF-8 / UTF-16 text. Rejects oversized and binary files with a clear message. */
     static String readText(File file) throws IOException {
         long size = file.length();
         if (size > MAX_BYTES) {
             throw new IOException(file.getName() + " is larger than " + (MAX_BYTES / 1024 / 1024) + " MB and was not read.");
         }
-        byte[] bytes = Files.readAllBytes(file.toPath());
-        int check = Math.min(bytes.length, 8192);
-        for (int i = 0; i < check; i++) {
-            if (bytes[i] == 0) {
-                throw new IOException(file.getName() + " looks like a binary file, not a script.");
-            }
+        String s = decodeText(Files.readAllBytes(file.toPath()));
+        if (s == null) {
+            throw new IOException(file.getName() + " looks like a binary file, not a script.");
         }
-        String s = new String(bytes, StandardCharsets.UTF_8);
-        return s.startsWith("\ufeff") ? s.substring(1) : s;
+        return s;
     }
 
     /** The converter type for a script, or {@code null} when the content is not recognised. */

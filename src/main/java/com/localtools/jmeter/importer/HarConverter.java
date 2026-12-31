@@ -27,13 +27,17 @@ public final class HarConverter {
         m.source = fileName;
         m.planName = "HAR Import - " + fileName;
         JsonObject log = obj(root, "log");
-        if (log == null || !log.has("entries")) {
+        if (log == null || !log.has("entries") || !log.get("entries").isJsonArray()) {
+            m.warn("HAR file has no valid log.entries array.");
             return m;
         }
 
         Map<String, String> pageTitles = new LinkedHashMap<>();
         if (log.has("pages") && log.get("pages").isJsonArray()) {
             for (JsonElement pe : log.getAsJsonArray("pages")) {
+                if (!pe.isJsonObject()) {
+                    continue;
+                }
                 JsonObject p = pe.getAsJsonObject();
                 pageTitles.put(str(p, "id", ""), str(p, "title", str(p, "id", "Page")));
             }
@@ -42,6 +46,9 @@ public final class HarConverter {
 
         long prevEnd = -1;
         for (JsonElement el : log.getAsJsonArray("entries")) {
+            if (!el.isJsonObject()) {
+                continue;
+            }
             JsonObject entry = el.getAsJsonObject();
             JsonObject req = obj(entry, "request");
             if (req == null) {
@@ -54,6 +61,9 @@ public final class HarConverter {
 
             if (req.has("headers") && req.get("headers").isJsonArray()) {
                 for (JsonElement he : req.getAsJsonArray("headers")) {
+                    if (!he.isJsonObject()) {
+                        continue;
+                    }
                     JsonObject h = he.getAsJsonObject();
                     String n = str(h, "name", "");
                     if (n.isEmpty() || n.startsWith(":") || SKIP_HEADERS.contains(n.toLowerCase())) {
@@ -73,6 +83,9 @@ public final class HarConverter {
                         || mime.startsWith("multipart/form-data"))) {
                     r.multipart = mime.startsWith("multipart/form-data");
                     for (JsonElement pe : post.getAsJsonArray("params")) {
+                        if (!pe.isJsonObject()) {
+                            continue;
+                        }
                         JsonObject p = pe.getAsJsonObject();
                         String pname = str(p, "name", "");
                         String pval = str(p, "value", "");
@@ -111,9 +124,13 @@ public final class HarConverter {
 
             JsonObject resp = obj(entry, "response");
             if (resp != null && resp.has("status") && resp.get("status").isJsonPrimitive()) {
-                int st = resp.get("status").getAsInt();
-                if (st >= 200 && st < 300 || st >= 400 && st < 500) {
-                    r.expectedStatus = st;
+                try {
+                    int st = Integer.parseInt(resp.get("status").getAsString().trim());
+                    if (st >= 200 && st < 300 || st >= 400 && st < 500) {
+                        r.expectedStatus = st;
+                    }
+                } catch (NumberFormatException ignored) {
+                    // non-numeric status in malformed HAR entry
                 }
             }
 

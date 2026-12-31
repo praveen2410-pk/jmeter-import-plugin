@@ -465,7 +465,6 @@ final class K6Converter {
                         u.autoName = false;
                         u.resp = v.resp;
                         u.jsonPath = jp;
-                        u.notes.addAll(v.notes);
                         u.notes.add("`" + name + "` (destructured from `" + shorten(d.init == null ? name : d.init.text)
                                 + "`) mapped to ${" + varName + "} (JSON Extractor `" + jp + "` added to " + v.resp.name + ").");
                         part = u;

@@ -422,17 +422,11 @@ final class ZipImporter {
     }
 
     private static String decode(byte[] data) {
-        String s = new String(data, StandardCharsets.UTF_8);
-        return s.startsWith("\ufeff") ? s.substring(1) : s;
+        String s = SourceDetector.decodeText(data);
+        return s != null ? s : new String(data, StandardCharsets.UTF_8);
     }
 
     private static boolean isBinary(byte[] data) {
-        int n = Math.min(data.length, 8192);
-        for (int i = 0; i < n; i++) {
-            if (data[i] == 0) {
-                return true;
-            }
-        }
-        return false;
+        return SourceDetector.decodeText(data) == null;
     }
 }

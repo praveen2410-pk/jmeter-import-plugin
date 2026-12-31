@@ -103,16 +103,20 @@ public final class Importer {
                     + selected.shortName() + ". Change File type to Auto-detect or " + actual.shortName() + ".");
         }
         ImportModel m;
-        switch (actual) {
-            case HAR:
-                m = HarConverter.convert(root, name);
-                break;
-            case OPENAPI:
-                m = OpenApiConverter.convert(root, name);
-                break;
-            default:
-                m = PostmanConverter.convert(root, name);
-                break;
+        try {
+            switch (actual) {
+                case HAR:
+                    m = HarConverter.convert(root, name);
+                    break;
+                case OPENAPI:
+                    m = OpenApiConverter.convert(root, name);
+                    break;
+                default:
+                    m = PostmanConverter.convert(root, name);
+                    break;
+            }
+        } catch (RuntimeException | StackOverflowError e) {
+            throw new IOException("Cannot convert " + name + ": " + e.getMessage(), e);
         }
         m.type = actual;
         if (environment != null && actual == Type.POSTMAN) {
@@ -172,13 +176,14 @@ public final class Importer {
     /** Parses an in-memory JSON / YAML / HAR document (used for archive entries). */
     static JsonObject readRootText(String name, String text) throws IOException {
         String n = name.toLowerCase(Locale.ROOT);
+        String clean = text != null && text.startsWith("\ufeff") ? text.substring(1) : text;
         try {
             JsonElement e;
             if (n.endsWith(".yaml") || n.endsWith(".yml")) {
-                Object y = new Yaml(new SafeConstructor(new LoaderOptions())).load(text);
+                Object y = new Yaml(new SafeConstructor(new LoaderOptions())).load(clean);
                 e = new Gson().toJsonTree(y);
             } else {
-                e = JsonParser.parseString(text);
+                e = JsonParser.parseString(clean);
             }
             if (e == null || !e.isJsonObject()) {
                 throw new IOException("The file does not contain a JSON/YAML object.");
@@ -240,21 +245,7 @@ public final class Importer {
     }
 
     static JsonObject readRoot(File file) throws IOException {
-        String n = file.getName().toLowerCase(Locale.ROOT);
-        try (Reader r = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {
-            JsonElement e;
-            if (n.endsWith(".yaml") || n.endsWith(".yml")) {
-                Object y = new Yaml(new SafeConstructor(new LoaderOptions())).load(r);
-                e = new Gson().toJsonTree(y);
-            } else {
-                e = JsonParser.parseReader(r);
-            }
-            if (e == null || !e.isJsonObject()) {
-                throw new IOException("The file does not contain a JSON/YAML object.");
-            }
-            return e.getAsJsonObject();
-        } catch (RuntimeException ex) {
-            throw new IOException("Cannot parse " + file.getName() + ": " + ex.getMessage(), ex);
-        }
+        String text = SourceDetector.readText(file);
+        return readRootText(file.getName(), text);
     }
 }

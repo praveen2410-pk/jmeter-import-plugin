@@ -299,7 +299,7 @@ public final class PlanWriter {
         boolean hasBody = (r.body != null && !r.body.isEmpty()) || !r.form.isEmpty();
 
         HTTPSamplerProxy s = new HTTPSamplerProxy();
-        s.setName(r.name);
+        s.setName(r.name == null || r.name.isEmpty() ? (r.method == null ? "Request" : r.method) : r.name);
         s.setProperty(TestElement.TEST_CLASS, HTTPSamplerProxy.class.getName());
         s.setProperty(TestElement.GUI_CLASS, HttpTestSampleGui.class.getName());
         if (o.graphqlSampler && r.graphql) {
@@ -316,7 +316,7 @@ public final class PlanWriter {
                 s.setProperty(HTTPSamplerBase.PORT, e[2]);
             }
         }
-        s.setMethod(r.method.toUpperCase());
+        s.setMethod(r.method == null || r.method.isEmpty() ? "GET" : r.method.toUpperCase(java.util.Locale.ROOT));
         s.setFollowRedirects(o.followRedirects);
         s.setUseKeepAlive(true);
         boolean preConverted = o.scripts && o.scriptsPre && r.preScript != null;
@@ -343,7 +343,7 @@ public final class PlanWriter {
             } else {
                 s.setDoMultipart(r.multipart);
                 for (String[] kv : r.form) {
-                    s.addArgument(kv[0], kv[1]);
+                    s.addArgument(kv[0] == null ? "" : kv[0], kv[1] == null ? "" : kv[1]);
                 }
             }
         } else {

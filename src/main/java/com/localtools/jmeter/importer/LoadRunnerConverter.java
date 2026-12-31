@@ -832,6 +832,14 @@ final class LoadRunnerConverter {
                     pendingWarnings.add("Correlation ${" + name + "} (line " + c.line + ") has no boundaries and was not converted.");
                     return;
                 }
+                if ("headers".equals(useField)) {
+                    if (lb != null) {
+                        lb = lb.replace("\r\n", "\n");
+                    }
+                    if (rb != null) {
+                        rb = rb.replace("\r\n", "\n");
+                    }
+                }
                 regex = (ic ? "(?i)" : "") + quote(lb == null ? "" : unparam(lb)) + "(.*?)" + quote(rb == null ? "" : unparam(rb));
                 if (rb == null) {
                     regex = (ic ? "(?i)" : "") + quote(unparam(lb)) + "(.*)";

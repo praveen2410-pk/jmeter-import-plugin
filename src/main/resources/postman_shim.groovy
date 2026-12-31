@@ -46,7 +46,6 @@ class PmExpect {
     }
     PmExpect eql(def expected) { return check(actual == expected, "expected ${actual} to equal ${expected}") }
     PmExpect equal(def expected) { return eql(expected) }
-    PmExpect equals(def expected) { return eql(expected) }
     PmExpect include(def x) {
         boolean ok = actual instanceof Map ? actual.containsKey(x) : (actual != null && actual.contains(x))
         return check(ok, "expected ${actual} to include ${x}")

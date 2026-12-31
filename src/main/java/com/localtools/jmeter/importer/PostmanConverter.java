@@ -32,6 +32,9 @@ public final class PostmanConverter {
 
         if (root.has("variable") && root.get("variable").isJsonArray()) {
             for (JsonElement e : root.getAsJsonArray("variable")) {
+                if (!e.isJsonObject()) {
+                    continue;
+                }
                 JsonObject o = e.getAsJsonObject();
                 String key = str(o, "key", "");
                 if (!key.isEmpty()) {
@@ -50,10 +53,12 @@ public final class PostmanConverter {
 
     /** Reads a Postman environment / globals file ({"values":[{"key","value","enabled"}]}). */
     public static void loadEnvironment(File file, Map<String, String> into) throws IOException {
-        try (Reader r = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {
-            JsonObject root = JsonParser.parseReader(r).getAsJsonObject();
-            loadEnvironment(root, into);
+        String text = SourceDetector.readText(file);
+        JsonElement el = JsonParser.parseString(text);
+        if (el == null || !el.isJsonObject()) {
+            throw new IOException("Not a Postman environment file (expected a JSON object).");
         }
+        loadEnvironment(el.getAsJsonObject(), into);
     }
 
     /** Reads enabled variables from an already parsed Postman environment / globals JSON object. */
@@ -77,6 +82,9 @@ public final class PostmanConverter {
 
     private static void walk(JsonArray items, JsonObject inheritedAuth, ImportModel.Node parent, ImportModel m) {
         for (JsonElement el : items) {
+            if (!el.isJsonObject()) {
+                continue;
+            }
             JsonObject item = el.getAsJsonObject();
             JsonObject auth = item.has("auth") ? obj(item, "auth") : inheritedAuth;
             if (item.has("item") && item.get("item").isJsonArray()) {
@@ -96,8 +104,12 @@ public final class PostmanConverter {
         Req r = new Req();
         r.name = tr(str(item, "name", "request"));
         JsonElement reqEl = item.get("request");
-        if (reqEl.isJsonPrimitive()) {
+        if (reqEl.isJsonPrimitive() && reqEl.getAsJsonPrimitive().isString()) {
             r.url = tr(reqEl.getAsString());
+            return r;
+        }
+        if (!reqEl.isJsonObject()) {
+            r.warn("Malformed Postman request entry (expected an object or URL string).");
             return r;
         }
         JsonObject req = reqEl.getAsJsonObject();
@@ -112,6 +124,9 @@ public final class PostmanConverter {
             raw = str(uo, "raw", "");
             if (uo.has("query") && uo.get("query").isJsonArray()) {
                 for (JsonElement qe : uo.getAsJsonArray("query")) {
+                    if (!qe.isJsonObject()) {
+                        continue;
+                    }
                     JsonObject q = qe.getAsJsonObject();
                     if (!disabled(q)) {
                         r.query.add(new String[] {tr(str(q, "key", "")), tr(str(q, "value", ""))});
@@ -127,6 +142,9 @@ public final class PostmanConverter {
 
         if (req.has("header") && req.get("header").isJsonArray()) {
             for (JsonElement he : req.getAsJsonArray("header")) {
+                if (!he.isJsonObject()) {
+                    continue;
+                }
                 JsonObject h = he.getAsJsonObject();
                 if (!disabled(h)) {
                     r.headers.add(new String[] {tr(str(h, "key", "")), tr(str(h, "value", ""))});
@@ -161,11 +179,11 @@ public final class PostmanConverter {
                         : "html".equals(lang) ? "text/html" : "text/plain";
                 break;
             case "urlencoded":
-                fillForm(body.has("urlencoded") ? body.getAsJsonArray("urlencoded") : null, r);
+                fillForm(body.has("urlencoded") && body.get("urlencoded").isJsonArray() ? body.getAsJsonArray("urlencoded") : null, r);
                 break;
             case "formdata":
                 r.multipart = true;
-                fillForm(body.has("formdata") ? body.getAsJsonArray("formdata") : null, r);
+                fillForm(body.has("formdata") && body.get("formdata").isJsonArray() ? body.getAsJsonArray("formdata") : null, r);
                 break;
             case "graphql":
                 JsonObject g = obj(body, "graphql");
@@ -195,6 +213,9 @@ public final class PostmanConverter {
             return;
         }
         for (JsonElement ee : item.getAsJsonArray("event")) {
+            if (!ee.isJsonObject()) {
+                continue;
+            }
             JsonObject ev = ee.getAsJsonObject();
             String listen = str(ev, "listen", "");
             JsonObject script = obj(ev, "script");
@@ -255,7 +276,9 @@ public final class PostmanConverter {
         if (ex.isJsonArray()) {
             StringBuilder sb = new StringBuilder();
             for (JsonElement l : ex.getAsJsonArray()) {
-                sb.append(l.getAsString()).append('\n');
+                if (l.isJsonPrimitive()) {
+                    sb.append(l.getAsString()).append('\n');
+                }
             }
             return sb.toString();
         }
@@ -267,6 +290,9 @@ public final class PostmanConverter {
             return;
         }
         for (JsonElement e : arr) {
+            if (!e.isJsonObject()) {
+                continue;
+            }
             JsonObject o = e.getAsJsonObject();
             if (disabled(o)) {
                 continue;
@@ -322,6 +348,9 @@ public final class PostmanConverter {
     private static String authVal(JsonObject auth, String type, String key) {
         if (auth.has(type) && auth.get(type).isJsonArray()) {
             for (JsonElement e : auth.getAsJsonArray(type)) {
+                if (!e.isJsonObject()) {
+                    continue;
+                }
                 JsonObject o = e.getAsJsonObject();
                 if (key.equals(str(o, "key", ""))) {
                     return str(o, "value", "");

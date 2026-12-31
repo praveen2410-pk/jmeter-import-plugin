@@ -196,6 +196,9 @@ public final class OpenApiConverter {
             return;
         }
         for (JsonElement e : holder.getAsJsonArray("parameters")) {
+            if (!e.isJsonObject()) {
+                continue;
+            }
             JsonObject p = resolve(e.getAsJsonObject());
             if (p != null) {
                 into.put(str(p, "in", "") + ":" + str(p, "name", ""), p);
@@ -205,7 +208,7 @@ public final class OpenApiConverter {
 
     private String firstConsumes(JsonObject op) {
         JsonElement c = op.has("consumes") ? op.get("consumes") : root.get("consumes");
-        if (c != null && c.isJsonArray() && c.getAsJsonArray().size() > 0) {
+        if (c != null && c.isJsonArray() && c.getAsJsonArray().size() > 0 && c.getAsJsonArray().get(0).isJsonPrimitive()) {
             return c.getAsJsonArray().get(0).getAsString();
         }
         return "application/json";
@@ -237,7 +240,8 @@ public final class OpenApiConverter {
             body = media.get("example");
         } else if (media != null && media.has("examples") && media.get("examples").isJsonObject()
                 && media.getAsJsonObject("examples").size() > 0) {
-            JsonObject first = resolve(media.getAsJsonObject("examples").entrySet().iterator().next().getValue().getAsJsonObject());
+            JsonElement firstEl = media.getAsJsonObject("examples").entrySet().iterator().next().getValue();
+            JsonObject first = firstEl.isJsonObject() ? resolve(firstEl.getAsJsonObject()) : null;
             body = first != null ? first.get("value") : null;
         }
         if (body == null) {
@@ -251,7 +255,8 @@ public final class OpenApiConverter {
 
     private void applySecurity(JsonObject op, Req r) {
         JsonElement sec = op.has("security") ? op.get("security") : root.get("security");
-        if (sec == null || !sec.isJsonArray() || sec.getAsJsonArray().size() == 0) {
+        if (sec == null || !sec.isJsonArray() || sec.getAsJsonArray().size() == 0
+                || !sec.getAsJsonArray().get(0).isJsonObject()) {
             return;
         }
         JsonObject requirement = sec.getAsJsonArray().get(0).getAsJsonObject();
@@ -395,7 +400,7 @@ public final class OpenApiConverter {
         if (t != null && t.isJsonPrimitive()) {
             return t.getAsString();
         }
-        if (t != null && t.isJsonArray() && t.getAsJsonArray().size() > 0) {
+        if (t != null && t.isJsonArray() && t.getAsJsonArray().size() > 0 && t.getAsJsonArray().get(0).isJsonPrimitive()) {
             return t.getAsJsonArray().get(0).getAsString();
         }
         return schema.has("properties") ? "object" : schema.has("items") ? "array" : "string";

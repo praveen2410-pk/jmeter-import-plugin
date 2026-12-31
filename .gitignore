@@ -7,3 +7,5 @@ target/
 .project
 .settings/
 dependency-reduced-pom.xml
+*.jmx
+local-test-samples/

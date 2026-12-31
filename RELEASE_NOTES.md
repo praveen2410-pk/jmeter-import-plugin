@@ -1,39 +1,38 @@
 # JMeter Script Importer 1.3.0
 
-Delivers **Phase 6** of the roadmap: LoadRunner `.prm` parameter files, JSON / XPath / Regex correlation extractors across LoadRunner, Gatling and k6, and automatic Postman environment loading inside ZIP archives.
+Delivers **Phase 6** of the roadmap plus direct-run JMX hardening, a single-window responsive UI, resilience fixes, and a **P0 Postman Groovy compatibility fix**.
 
 ## What's new in 1.3.0
 
-### LoadRunner `.prm` parameter files
-* Companion `.prm` files referenced by `[General] ParameterFile=` (or `<project>.prm`) are loaded next to `.usr` files and inside ZIP archives.
-* `Table` parameters sharing the same data file are grouped into one **CSV Data Set Config** with delimiter (`Comma`, `Tab`, `Space`), header row (`StartRow`), and out-of-range policy (`AbortVuser`, `ContinueWithLast`, `ContinueCyclic`) mapped.
-* Non-`Table` parameter types and `SelectNextRow=Random|Unique` are reported as warnings.
-
-### JSON / XPath / Regex correlation extractors
-* **LoadRunner:** `web_reg_save_param_json` -> **JSON Extractor**, `web_reg_save_param_xpath` -> **XPath2 Extractor**, and `Ordinal=All` / `SelectAll=Yes` -> match number `-1`.
-* **Gatling (Java, Scala, Kotlin):** `jsonPath(...).saveAs(...)`, `xpath(...).saveAs(...)`, and `regex(...).saveAs(...)` become **JSON**, **XPath2**, and **Regular Expression Extractors** (`.find(n)` and `.findAll()` supported).
-* **k6:** `res.json('path')` and chained property access (`const body = res.json(); const id = body.user.id`) automatically attach a **JSON Extractor** to the producing request.
-
-### Postman environments inside ZIP archives
-* Postman environment JSON files inside an archive are automatically detected and applied to Postman collections in the same folder (or to collections when a single archive-wide environment is present).
+### New features
+* **LoadRunner `.prm` parameter files:** companion `.prm` files (`[General] ParameterFile=` or `<project>.prm`) are loaded next to `.usr` files and inside ZIP archives. `Table` parameters sharing a data file generate a single **CSV Data Set Config**; Windows backslashes are normalized.
+* **Correlation extractors (JSON / XPath2 / Regex / headers):**
+  * **LoadRunner:** `web_reg_save_param_json`, `web_reg_save_param_xpath`, `Search=Headers`, `LB/IC=`/`RB/IC=`, and `Ordinal=All` / `SelectAll=Yes`.
+  * **Gatling (Java, Scala, Kotlin):** `jsonPath`, `xpath`, `regex`, `header`, `headerRegex`, and `bodyString` `saveAs` (`.find(n)` and `.findAll()` supported).
+  * **k6:** `res.json('path')`, chained property access, and object destructuring (`const { access_token } = res.json()`).
+  * **Locust:** `r.json()['key']` and `r.json().get('key')`.
+* **Assertions & feeders:** LoadRunner `web_reg_find` (`contains` / `not_contains`), Gatling `substring()` (`.notExists()`), and Gatling `feed(csv|tsv|ssv|psv(...))` → **CSV Data Set Config**.
+* **Postman environments in ZIP archives:** automatically detected and applied to Postman collections in the same folder.
 
 ### Direct-run JMX hardening
-* **Header & encoding hygiene:** strips unsafe headers (`Host`, `Content-Length`, `Connection`, HTTP/2 `:...` pseudo-headers) across all formats, sets UTF-8 `contentEncoding` on body requests, infers `Content-Type` for JSON/XML payloads when omitted, deduplicates `CSVDataSet` entries, and sets `ThreadGroup.on_sample_error=continue` / `same_user_on_next_iteration=true`.
-* **LoadRunner:** `web_reg_find` becomes `ResponseAssertion` (`contains` / `not_contains`); `Search=Headers` extracts from response headers (`USE_HDRS`); `LB/IC`/`RB/IC` adds `(?i)`; `web_concurrent_*` noted as sequential; `.prm` backslashes normalized.
-* **Gatling:** `feed(csv/tsv/ssv/psv(...))` becomes `CSVDataSet`; `header` / `headerRegex` / `bodyString` `saveAs` extractors and `substring()` assertions converted.
-* **k6 & Locust:** k6 object destructuring (`const { token } = res.json()`) and Locust `resp.json()['key']` / `.get('key')` emit `JSON Extractor` elements.
-* **HAR / OpenAPI / Postman / NeoLoad:** HAR `mimeType` -> `Content-Type`, missing `queryString` merged, multipart `fileName` flagged; OpenAPI 3.1 boolean schema guards; Postman JS destructuring -> valid Groovy; thread-safe NeoLoad parser.
+* Strips unsafe headers (`Host`, `Content-Length`, `Connection`, HTTP/2 `:...` pseudo-headers) across all formats.
+* Sets `UTF-8` encoding on requests with a body and infers `Content-Type` (`application/json` / `application/xml`) when missing.
+* Deduplicates `CSVDataSet` entries and sets `ThreadGroup.on_sample_error=continue` / `same_user_on_next_iteration=true`.
+* Postman `ScriptConverter` translates JS object destructuring (`const { a, b } = expr`) to valid Groovy.
+* Shared UTF-8 BOM / UTF-16LE/BE text decoding and null-safe parsing for malformed Postman, HAR, OpenAPI, and truncated scripts.
 
-### Fixes
-* **Import dialog:** enabled GraphQL sampler option for all request-based formats and CSV Data Set Config option for all variable-producing formats; updated assertion and empty-state labels.
-* **CI workflow:** publish Maven packages to GitHub Packages on `refs/tags/v*` only to prevent HTTP `409 Conflict` when pushing `main` and a release tag together.
+### Bug & UI fixes
+* **P0 fix:** removed `PmExpect.equals(def)` override from `postman_shim.groovy` that failed Groovy 3.0.20 compilation in JMeter 5.6.3 (mapped `.to.equals(` → `.to.equal(`).
+* **LoadRunner header regex:** normalized `\r\n` → `\n` on `Search=Headers` so extractors match JMeter headers at runtime.
+* **k6 chained extraction:** stopped propagating stale `loginRes.json()` warnings onto extracted variables.
+* **Single-window, small-screen UI:** switched `ImportDialog` to a single-instance `JFrame` with native Minimize/Maximize/Close buttons, taskbar-safe sizing (`fitToScreen()`), JMeter window icon, `Escape` to close, proper button enable/disable states, and cleaner labels (removed `/ Collection`, step numbers, and trailing `...`).
+* **CI & repo:** GitHub Packages deploy now runs on `refs/tags/v*` only (prevents HTTP `409 Conflict`). Generated `*.jmx` files are ignored in `.gitignore`.
 
 ## Installation
 
-Copy `jmeter-import-plugin-1.3.0.jar` to `<JMETER_HOME>/lib/ext/` (removing any older version) and restart JMeter. Access via **Tools > Import Script / Collection (HAR, Postman, OpenAPI, k6, Locust, Gatling, LoadRunner, NeoLoad)...**
+Download `jmeter-import-plugin-1.3.0.jar`, copy it to `<JMETER_HOME>/lib/ext/` (remove older versions), and restart JMeter. Open **Tools > Import Script (HAR, Postman, OpenAPI, k6, Locust, Gatling, LoadRunner, NeoLoad)**.
 
-## Compatibility
+## Verification
 
-* JMeter 5.5+ (built against 5.6.3)
-* Java 8+
-* No new third-party dependencies
+* **134 / 134** unit and integration tests passing against Apache JMeter 5.6.3 (**0 skipped**).
+* Live headless JMeter runs verified **0.00% errors** for Postman (+ GraphQL), k6, Locust, and LoadRunner (+ `.prm` CSV).

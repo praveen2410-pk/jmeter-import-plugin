@@ -35,6 +35,7 @@ final class ScriptConverter {
         s = s.replaceAll("\\bnew Date\\(\\)\\.getTime\\(\\)|\\bDate\\.now\\(\\)", "System.currentTimeMillis()");
         s = s.replaceAll("\\.length\\b(?!\\s*\\()", ".size()");
         s = s.replace(".includes(", ".contains(").replace(".push(", ".add(");
+        s = s.replaceAll("\\.to\\.equals\\(", ".to.equal(");
         s = s.replaceAll("\\.true\\b(?!\\s*\\()", ".isTrue()");
         s = s.replaceAll("\\.false\\b(?!\\s*\\()", ".isFalse()");
         s = s.replaceAll("\\.null\\b(?!\\s*\\()", ".isNull()");

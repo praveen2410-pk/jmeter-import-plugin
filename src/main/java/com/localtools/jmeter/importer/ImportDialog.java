@@ -3,8 +3,11 @@ package com.localtools.jmeter.importer;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Cursor;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
+import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -32,8 +35,8 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
-import javax.swing.JDialog;
 import javax.swing.JFileChooser;
+import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
@@ -61,15 +64,23 @@ import org.apache.jorphan.collections.HashTree;
  * The file type filter restricts what can be added, and the Options tab only shows the options that
  * make sense for the file types that are actually loaded.
  */
-public final class ImportDialog extends JDialog {
+public final class ImportDialog extends JFrame {
 
     private static final long serialVersionUID = 1L;
     private static File lastDir;
+    private static ImportDialog current;
 
     private final transient ActionEvent event;
     private final JComboBox<Importer.Type> typeBox = new JComboBox<>(Importer.Type.values());
     private final DefaultListModel<File> fileModel = new DefaultListModel<>();
     private final JList<File> fileList = new JList<>(fileModel);
+    private final JButton removeButton = new JButton("Remove selected");
+    private final JButton clearButton = new JButton("Clear all");
+    private final JButton selectAllButton = new JButton("Select all");
+    private final JButton selectNoneButton = new JButton("Select none");
+    private final JButton copyReportButton = new JButton("Copy report");
+    private final JButton saveReportButton = new JButton("Save report");
+    private final JButton importButton = new JButton("Import");
     private final JTextField envField = new JTextField();
     private final JPanel envRow = new JPanel(new BorderLayout(6, 0));
     /** Parsed models of the files in {@link #fileModel}, kept per file so one file can be removed alone. */
@@ -185,8 +196,30 @@ public final class ImportDialog extends JDialog {
     };
 
     private ImportDialog(Component owner, Importer.Type preset, ActionEvent event) {
-        super(owner instanceof java.awt.Frame ? (java.awt.Frame) owner : null,
-                "Import Script / Collection into JMeter", true);
+        super("Import Script into JMeter");
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        setResizable(true);
+        if (owner instanceof java.awt.Frame && !((java.awt.Frame) owner).getIconImages().isEmpty()) {
+            setIconImages(((java.awt.Frame) owner).getIconImages());
+        }
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosed(java.awt.event.WindowEvent e) {
+                if (current == ImportDialog.this) {
+                    current = null;
+                }
+            }
+        });
+        getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+                .put(KeyStroke.getKeyStroke("ESCAPE"), "closeImportWindow");
+        getRootPane().getActionMap().put("closeImportWindow", new AbstractAction() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                dispose();
+            }
+        });
         this.event = event;
         typeBox.setSelectedItem(preset);
         typeBox.addActionListener(e -> {
@@ -210,19 +243,42 @@ public final class ImportDialog extends JDialog {
         optionsBody.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
 
         JTabbedPane tabs = new JTabbedPane();
-        tabs.addTab("1. Source & preview", sourcePanel());
-        tabs.addTab("2. Options", new JScrollPane(optionsBody));
-        tabs.addTab("3. Conversion report", reportPanel());
+        tabs.addTab("Source & preview", sourcePanel());
+        tabs.addTab("Options", new JScrollPane(optionsBody));
+        tabs.addTab("Conversion report", reportPanel());
         tableModel.addTableModelListener(e -> refreshReport());
         getContentPane().add(tabs, BorderLayout.CENTER);
         getContentPane().add(buttons(), BorderLayout.SOUTH);
         refreshViews();
-        setSize(980, 720);
-        setLocationRelativeTo(owner);
+        syncFileButtons();
+        fitToScreen();
+    }
+
+    /** Sizes and centers the window within the usable desktop bounds (never hides buttons behind the taskbar). */
+    private void fitToScreen() {
+        Rectangle bounds = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        setMaximizedBounds(bounds);
+        int w = Math.min(980, Math.max(640, bounds.width - 40));
+        int h = Math.min(700, Math.max(460, bounds.height - 40));
+        setMinimumSize(new Dimension(Math.min(640, bounds.width), Math.min(460, bounds.height)));
+        setSize(w, h);
+        setLocation(bounds.x + (bounds.width - w) / 2, bounds.y + (bounds.height - h) / 2);
     }
 
     public static void open(Component owner, Importer.Type preset, ActionEvent e) {
-        new ImportDialog(owner, preset, e).setVisible(true);
+        if (current != null && current.isDisplayable()) {
+            if ((current.getExtendedState() & JFrame.ICONIFIED) != 0) {
+                current.setExtendedState(JFrame.NORMAL);
+            }
+            current.setVisible(true);
+            current.toFront();
+            current.requestFocus();
+            return;
+        }
+        current = new ImportDialog(owner, preset, e);
+        current.setVisible(true);
+        current.toFront();
+        current.requestFocus();
     }
 
     // ---------- conversion report ----------
@@ -239,16 +295,14 @@ public final class ImportDialog extends JDialog {
         JPanel top = new JPanel(new BorderLayout());
         top.add(reportSummary, BorderLayout.CENTER);
         JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton copy = new JButton("Copy report");
-        copy.addActionListener(e -> {
-            reportArea.selectAll();
-            reportArea.copy();
-            reportArea.select(0, 0);
+        copyReportButton.addActionListener(e -> {
+            java.awt.datatransfer.StringSelection sel = new java.awt.datatransfer.StringSelection(reportArea.getText());
+            java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(sel, null);
+            reportSummary.setText(currentReport().oneLine() + "  (copied to clipboard)");
         });
-        JButton save = new JButton("Save report...");
-        save.addActionListener(e -> saveReportAs());
-        btns.add(copy);
-        btns.add(save);
+        saveReportButton.addActionListener(e -> saveReportAs());
+        btns.add(copyReportButton);
+        btns.add(saveReportButton);
         top.add(btns, BorderLayout.EAST);
         p.add(top, BorderLayout.NORTH);
         p.add(new JScrollPane(reportArea), BorderLayout.CENTER);
@@ -266,7 +320,7 @@ public final class ImportDialog extends JDialog {
 
     private void refreshReport() {
         if (fileModel.isEmpty()) {
-            reportSummary.setText("Add files on tab 1 to see the conversion report.");
+            reportSummary.setText("Add files on the Source & preview tab to see the conversion report.");
             reportArea.setText("");
             return;
         }
@@ -304,22 +358,25 @@ public final class ImportDialog extends JDialog {
         JPanel row1 = new JPanel(new FlowLayout(FlowLayout.LEFT));
         row1.add(new JLabel("File type:"));
         row1.add(typeBox);
-        JButton add = new JButton("Add file(s)...");
+        JButton add = new JButton("Add file(s)");
         add.addActionListener(e -> chooseFiles());
-        JButton remove = new JButton("Remove selected");
-        remove.addActionListener(e -> removeSelected());
-        JButton clear = new JButton("Clear all");
-        clear.addActionListener(e -> {
+        removeButton.addActionListener(e -> removeSelected());
+        clearButton.addActionListener(e -> {
             fileModel.clear();
             loaded.clear();
             refreshViews();
         });
         row1.add(add);
-        row1.add(remove);
-        row1.add(clear);
+        row1.add(removeButton);
+        row1.add(clearButton);
 
         fileList.setVisibleRowCount(4);
         fileList.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+        fileList.addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                syncFileButtons();
+            }
+        });
         fileList.setCellRenderer(new DefaultListCellRenderer() {
             private static final long serialVersionUID = 1L;
 
@@ -345,7 +402,7 @@ public final class ImportDialog extends JDialog {
 
         envRow.add(new JLabel("Postman environment (optional):"), BorderLayout.WEST);
         envRow.add(envField, BorderLayout.CENTER);
-        JButton envBrowse = new JButton("Browse...");
+        JButton envBrowse = new JButton("Browse");
         envBrowse.addActionListener(e -> {
             JFileChooser fc = newChooser();
             fc.setFileFilter(new FileNameExtensionFilter("Postman environment (*.json)", "json"));
@@ -383,27 +440,34 @@ public final class ImportDialog extends JDialog {
                 return sb.append("</html>").toString();
             }
         };
-        table.getColumnModel().getColumn(0).setMaxWidth(60);
-        table.getColumnModel().getColumn(5).setMaxWidth(80);
-        table.getColumnModel().getColumn(1).setMaxWidth(80);
-        table.getColumnModel().getColumn(2).setMaxWidth(80);
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
+        table.getColumnModel().getColumn(0).setPreferredWidth(55);
+        table.getColumnModel().getColumn(0).setMaxWidth(65);
+        table.getColumnModel().getColumn(1).setPreferredWidth(70);
+        table.getColumnModel().getColumn(1).setMaxWidth(85);
+        table.getColumnModel().getColumn(2).setPreferredWidth(70);
+        table.getColumnModel().getColumn(2).setMaxWidth(85);
+        table.getColumnModel().getColumn(3).setPreferredWidth(210);
+        table.getColumnModel().getColumn(4).setPreferredWidth(300);
+        table.getColumnModel().getColumn(5).setPreferredWidth(75);
+        table.getColumnModel().getColumn(5).setMaxWidth(90);
 
         hostPanel.setLayout(new BoxLayout(hostPanel, BoxLayout.Y_AXIS));
         JPanel hostWrap = new JPanel(new BorderLayout());
         hostWrap.setBorder(BorderFactory.createTitledBorder("Hosts (untick to exclude)"));
+        hostWrap.setPreferredSize(new Dimension(210, 0));
+        hostWrap.setMinimumSize(new Dimension(150, 0));
         hostWrap.add(new JScrollPane(hostPanel), BorderLayout.CENTER);
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, new JScrollPane(table), hostWrap);
-        split.setResizeWeight(0.75);
+        split.setResizeWeight(0.78);
         top.add(split, BorderLayout.CENTER);
 
         JPanel south = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        JButton all = new JButton("Select all");
-        all.addActionListener(e -> setAll(true));
-        JButton none = new JButton("Select none");
-        none.addActionListener(e -> setAll(false));
-        south.add(all);
-        south.add(none);
+        selectAllButton.addActionListener(e -> setAll(true));
+        selectNoneButton.addActionListener(e -> setAll(false));
+        south.add(selectAllButton);
+        south.add(selectNoneButton);
         south.add(status);
         top.add(south, BorderLayout.SOUTH);
         top.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
@@ -415,17 +479,35 @@ public final class ImportDialog extends JDialog {
         g.add(replace);
         g.add(merge);
         g.add(saveOnly);
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        p.add(replace);
-        p.add(merge);
-        p.add(saveOnly);
-        JButton go = new JButton("Import");
-        go.addActionListener(e -> doImport());
+        JPanel modes = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        modes.add(replace);
+        modes.add(merge);
+        modes.add(saveOnly);
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 4));
+        importButton.addActionListener(e -> doImport());
         JButton cancel = new JButton("Cancel");
         cancel.addActionListener(e -> dispose());
-        p.add(go);
-        p.add(cancel);
+        actions.add(importButton);
+        actions.add(cancel);
+        getRootPane().setDefaultButton(importButton);
+        JPanel p = new JPanel(new BorderLayout(8, 0));
+        p.setBorder(BorderFactory.createEmptyBorder(2, 6, 4, 6));
+        p.add(modes, BorderLayout.CENTER);
+        p.add(actions, BorderLayout.EAST);
         return p;
+    }
+
+    private void syncFileButtons() {
+        boolean hasFiles = !fileModel.isEmpty();
+        boolean hasRows = !rows.isEmpty();
+        removeButton.setEnabled(hasFiles && !fileList.isSelectionEmpty());
+        clearButton.setEnabled(hasFiles);
+        selectAllButton.setEnabled(hasRows);
+        selectNoneButton.setEnabled(hasRows);
+        copyReportButton.setEnabled(hasFiles);
+        saveReportButton.setEnabled(hasFiles);
+        saveReportWithPlan.setEnabled(hasFiles);
+        importButton.setEnabled(hasRows);
     }
 
     private void syncScriptBoxes() {
@@ -544,8 +626,6 @@ public final class ImportDialog extends JDialog {
     private void removeSelected() {
         List<File> sel = fileList.getSelectedValuesList();
         if (sel.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Select one or more files in the list first.",
-                    "Nothing selected", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         for (File f : sel) {
@@ -644,6 +724,7 @@ public final class ImportDialog extends JDialog {
         tableModel.fireTableDataChanged();
         fileList.repaint();
         refreshReport();
+        syncFileButtons();
 
         Set<Importer.Type> active = activeTypes();
         envRow.setVisible(active.contains(Importer.Type.POSTMAN)
@@ -654,8 +735,10 @@ public final class ImportDialog extends JDialog {
                 warned++;
             }
         }
-        status.setText(fileModel.size() + " file(s), " + rows.size() + " requests, " + hosts.size() + " host(s) found"
-                + (warned > 0 ? ", " + warned + " with warnings" : ""));
+        status.setText(fileModel.isEmpty()
+                ? "No files loaded."
+                : fileModel.size() + " file(s), " + rows.size() + " requests, " + hosts.size() + " host(s) found"
+                        + (warned > 0 ? ", " + warned + " with warnings" : ""));
         refreshOptions(active);
     }
 
@@ -664,7 +747,7 @@ public final class ImportDialog extends JDialog {
         optionsBody.removeAll();
 
         JLabel info = new JLabel(active.isEmpty()
-                ? "Add files on tab 1 to see the options for their type (HAR, Postman, OpenAPI, k6, Locust, Gatling, LoadRunner, NeoLoad)."
+                ? "Add files on the Source & preview tab to see the options for their type (HAR, Postman, OpenAPI, k6, Locust, Gatling, LoadRunner, NeoLoad)."
                 : "Showing options for: " + describe(active));
         info.setAlignmentX(Component.LEFT_ALIGNMENT);
         optionsBody.add(info);
