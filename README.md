@@ -54,7 +54,11 @@ Then open **Options > Plugins Manager > Available Plugins**, search for **Script
 
 Sample scripts for every format are in [`docs/samples`](docs/samples).
 
-![Import Dialog](docs/samples/sc1.png)
+![Tools menu](docs/images/tools-menu.jpg)
+
+![Import dialog](docs/images/import-dialog.jpg)
+
+![Import preview](docs/images/import-preview.jpg)
 
 ## Command line (CI)
 
