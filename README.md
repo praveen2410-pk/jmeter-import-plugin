@@ -23,11 +23,12 @@ Import **Postman**, **HAR**, **Swagger / OpenAPI**, **k6**, **Locust**, **Gatlin
 
 ## Key features
 
-- **One clean window:** single-instance, resizable/maximizable, fits small screens, with preview table, host filter, options, and conversion report.
-- **Direct-run ready:** splits protocol/host/port/path properly, strips unsafe headers (`Host`, `Content-Length`, `Connection`, `:...`), sets UTF-8 encoding, and infers JSON/XML `Content-Type`.
-- **Correlation & data:** creates Regular Expression, JSON, and XPath2 Extractors, Response Assertions, and CSV Data Set Configs where supported.
-- **Conversion report:** view, copy, or save warnings grouped by kind before generating the `.jmx`.
-- **Resilient parsing:** handles UTF-8/UTF-16 BOMs and reports malformed entries or unsupported code as clear warnings instead of crashing.
+- Converts scripts and collections into JMeter `.jmx` test plans completely offline.
+- Opens a single resizable window with a request preview, host filter, options, and conversion report.
+- Splits URLs into protocol, server, port, and path, and removes problematic headers like `Host` and `Content-Length`.
+- Creates extractors, assertions, timers, transactions, and CSV Data Set Configs automatically where supported.
+- Shows clear warnings for anything that cannot be converted automatically, so nothing is missed.
+- Handles malformed or differently encoded files gracefully without crashing.
 
 ## Installation
 
